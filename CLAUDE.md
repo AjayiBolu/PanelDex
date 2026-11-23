@@ -1,0 +1,82 @@
+# Panel Dex — Project Brief for Claude
+
+Read this file at the start of every session. It is the source of truth for what we are building and how we work.
+
+## What we're building
+Panel Dex is a Letterboxd-style website for manga. A logged-in user can log manga they've read or are reading, rate them, and write reviews. It is a class final project, built with AI assistance. The student is learning, so explain briefly what you changed and why.
+
+## Grading rubric — never break these
+These are graded. Treat each one as a hard requirement and check it before you say a task is done.
+
+1. **Login gate (10 pts):** The Create, Read, and Update pages must NOT be reachable before login. Any visitor who is not logged in and opens one of these pages (directly by URL) is redirected to `login.html`. The Delete action must also require login.
+2. **Create (20 pts):** A logged-in user can create a new post (a manga entry with a review).
+3. **Read (20 pts):** A logged-in user can view a list of posts (`feed.html`) and a single post's detail page (`post.html?id=...`).
+4. **Update (20 pts):** A logged-in user can edit a post they created (`edit.html?id=...`). Changes are saved and shown immediately.
+5. **Delete (20 pts):** A logged-in user can delete a post they created, with a confirmation step.
+6. **CSS styling (5 pts):** The site uses a real hand-written stylesheet at `css/style.css`. No unstyled pages.
+7. **Logout link (5 pts):** Every logged-in page shows a visible "Logout" link in the header. Logging out clears the session and returns to `login.html`.
+
+If a change would break any of these, stop and tell me before doing it.
+
+## Tech stack (defaults — ask before changing)
+- Plain **HTML, CSS, and vanilla JavaScript**. No frameworks, no npm, no build step.
+- Data is stored in the browser with **localStorage** (JSON). No backend server.
+- Login is a simple client-side session (a `currentUser` value in localStorage or sessionStorage). This is fine for a class project. Do not store plaintext passwords in code; hash them with `crypto.subtle` if we implement registration.
+- Do not add a database, a backend, or a third-party library unless I explicitly approve it.
+
+## Pages and files
+```
+panel-dex/
+├── index.html      Public landing page; links to login or feed
+├── login.html      Login + register form (public)
+├── feed.html       List of all posts (PROTECTED)
+├── new.html        Create a post (PROTECTED)
+├── post.html       Read one post, with Edit and Delete buttons (PROTECTED) — uses ?id=
+├── edit.html       Update one post (PROTECTED) — uses ?id=
+├── css/style.css   All styling
+├── js/auth.js      Login, logout, register, and the auth guard used by protected pages
+├── js/store.js     CRUD functions for posts in localStorage
+├── js/feed.js      Renders the feed
+├── js/new.js       Create form logic
+├── js/post.js      Renders one post; delete logic
+├── js/edit.js      Update form logic
+└── CLAUDE.md       This file
+```
+Every protected page must include `js/auth.js` and call the auth guard before rendering anything.
+
+## Data model
+A **post** is one manga entry plus the user's review:
+- `id` (string, unique — use `Date.now().toString()` or `crypto.randomUUID()`)
+- `title` (string, required)
+- `author` (string)
+- `genre` (string)
+- `coverUrl` (string, optional)
+- `status` (one of: `Reading`, `Completed`, `Plan to read`)
+- `rating` (integer 1–5)
+- `review` (string)
+- `owner` (username of the creator)
+- `createdAt` / `updatedAt` (ISO date strings)
+
+Only the owner can edit or delete a post. Other users can still read it.
+
+## Working rules
+- **One feature at a time.** Finish and test a feature before starting the next.
+- **Small diffs.** Don't rewrite files that a task doesn't need to touch. Don't reformat unrelated code.
+- **Explain as you go.** After each change, give a 2–4 line summary and tell me how to test it manually.
+- **Test in a browser.** Serve the folder (`python3 -m http.server 8000` from `panel-dex/`) and check the feature at `http://localhost:8000`. Test logged-out and logged-in behavior.
+- **Ask before** adding dependencies, changing the data model, renaming pages, or deleting files.
+- **Plain, readable code.** Use clear function names, comments only where the logic is not obvious, and semantic HTML (`<header>`, `<main>`, `<nav>`, `<form>` with `<label>`s).
+- **Use the design system in `css/style.css`.** Reuse existing classes before adding new ones. Keep it consistent: one color palette, one font stack, responsive layout.
+- Never commit secrets or personal data. Don't create real accounts for other people.
+
+## Before you say "done" — checklist
+- [ ] Logged out: opening `new.html`, `feed.html`, `post.html`, `edit.html` redirects to `login.html`.
+- [ ] Logged in: Create, Read (list + detail), Update, and Delete all work, and data survives a page refresh.
+- [ ] Logout link is visible on every logged-in page and works.
+- [ ] No unstyled page; no console errors.
+- [ ] Changes are summarized for me, and any remaining issues are listed honestly.
+
+## Git workflow
+- The repo lives on GitHub. Commit with clear messages (`Add delete post with confirmation`).
+- Do not push or create a pull request unless I ask.
+- Keep `main` working. For bigger features, use a branch (`feature/edit-post`).
