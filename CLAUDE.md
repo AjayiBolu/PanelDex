@@ -3,13 +3,13 @@
 Read this file at the start of every session. It is the source of truth for what we are building and how we work.
 
 ## What we're building
-Panel Dex is a Letterboxd-style website for manga. A logged-in user can log manga they've read or are reading, rate them, and write reviews. It is a class final project, built with AI assistance. The student is learning, so explain briefly what you changed and why.
+Panel Dex is a diary and review website for manga and manhwa. Letterboxd inspired the features only; the look must be our own. A logged-in user can log series they've read or are reading, rate them, and write reviews. It is a class final project, built with AI assistance. The student is learning, so explain briefly what you changed and why.
 
 ## Grading rubric — never break these
 These are graded. Treat each one as a hard requirement and check it before you say a task is done.
 
 1. **Login gate (10 pts):** The Create, Read, and Update pages must NOT be reachable before login. Any visitor who is not logged in and opens one of these pages (directly by URL) is redirected to `login.html`. The Delete action must also require login.
-2. **Create (20 pts):** A logged-in user can create a new post (a manga entry with a review).
+2. **Create (20 pts):** A logged-in user can create a new post (a manga or manhwa entry with a review).
 3. **Read (20 pts):** A logged-in user can view a list of posts (`feed.html`) and a single post's detail page (`post.html?id=...`).
 4. **Update (20 pts):** A logged-in user can edit a post they created (`edit.html?id=...`). Changes are saved and shown immediately.
 5. **Delete (20 pts):** A logged-in user can delete a post they created, with a confirmation step.
@@ -24,42 +24,69 @@ If a change would break any of these, stop and tell me before doing it.
 - Login is a simple client-side session (a `currentUser` value in localStorage or sessionStorage). This is fine for a class project. Do not store plaintext passwords in code; hash them with `crypto.subtle` if we implement registration.
 - Do not add a database, a backend, or a third-party library unless I explicitly approve it.
 
+## Manga and manhwa data: Jikan API
+- Series info comes from `https://api.jikan.moe/v4/` (no key needed, read-only). Call it only through `js/jikan.js`.
+- Use `/manga?type=manga` and `/manga?type=manhwa` with `sfw=true`. Jikan takes one type per request.
+- Limits: 3 requests per second and 60 per minute. Search on submit, not on every keystroke.
+- Jikan can be down. Every page that uses it must still work, using `js/starter-series.js` as backup.
+- Show API text with `textContent`, never `innerHTML`.
+
+## Design: a comic book you flip through
+- Don't copy Letterboxd's layout, wording, colors or logo.
+- The site is a printed comic: paper pages, thick ink borders, halftone dots, yellow caption boxes, speech bubbles, sound-effect bursts. Ratings have sounds, from Thud (1) to Kaboom! (5).
+- The site header (all pages) and the front cover are black-and-white manga. The cover has an ink title with dakuten marks, katakana (パネルデックス) and speed lines.
+- `js/book.js` turns pages. Long lists are split into pages with `makeBook` and `makeLeaves`. Moving between HTML files uses CSS view transitions.
+- `js/background.js` is the random scrolling wall of manhwa covers. Keep it light: animate `transform` only, no JavaScript per frame, no blur filters, small images. It must keep its pause button and respect reduced motion.
+- Every page loads `js/book.js` in `<head>` after `js/auth.js`, and `js/background.js` first in `<body>`.
+
 ## Pages and files
 ```
 panel-dex/
 ├── index.html      Public landing page; links to login or feed
 ├── login.html      Login + register form (public)
 ├── feed.html       List of all posts (PROTECTED)
+├── series.html     Browse/search manga and manhwa from Jikan (public catalogue, no user posts)
 ├── new.html        Create a post (PROTECTED)
 ├── post.html       Read one post, with Edit and Delete buttons (PROTECTED) — uses ?id=
 ├── edit.html       Update one post (PROTECTED) — uses ?id=
 ├── css/style.css   All styling
 ├── js/auth.js      Login, logout, register, and the auth guard used by protected pages
+├── js/login.js     Sign-in and register forms
 ├── js/store.js     CRUD functions for posts in localStorage
+├── js/jikan.js     All Jikan API calls
+├── js/starter-series.js  Backup list for when Jikan is down
+├── js/series.js    Series page logic
+├── js/home.js      Landing page covers
+├── js/post-card.js Displays one post (feed and post pages)
+├── js/post-form.js Form code shared by create and edit
+├── js/book.js      Page turning
+├── js/background.js  Scrolling manhwa covers
 ├── js/feed.js      Renders the feed
 ├── js/new.js       Create form logic
 ├── js/post.js      Renders one post; delete logic
 ├── js/edit.js      Update form logic
 └── CLAUDE.md       This file
 ```
-Every protected page must include `js/auth.js` and call the auth guard before rendering anything.
+Every page loads `js/auth.js` in `<head>`. Every protected page also calls `requireLogin()` right after it, before rendering anything. Use the classes `only-in` and `only-out` for links that depend on login.
 
 ## Data model
-A **post** is one manga entry plus the user's review:
+A **post** is one manga or manhwa entry plus the user's review:
 - `id` (string, unique — use `Date.now().toString()` or `crypto.randomUUID()`)
 - `title` (string, required)
+- `type` (required, one of: `Manga`, `Manhwa`)
 - `author` (string)
 - `genre` (string)
 - `coverUrl` (string, optional)
 - `status` (one of: `Reading`, `Completed`, `Plan to read`)
-- `rating` (integer 1–5)
-- `review` (string)
+- `rating` (integer 1–5; `null` is allowed only for `Plan to read`)
+- `review` (string; may be empty only for `Plan to read`)
 - `owner` (username of the creator)
 - `createdAt` / `updatedAt` (ISO date strings)
 
 Only the owner can edit or delete a post. Other users can still read it.
 
 ## Working rules
+- **Cover both formats.** User-facing text says "manga and manhwa" (or "series"), never only "manga". Use "chapter" rather than "volume", since it fits both. The create and edit forms need a type selector, and the feed can filter by type.
 - **One feature at a time.** Finish and test a feature before starting the next.
 - **Small diffs.** Don't rewrite files that a task doesn't need to touch. Don't reformat unrelated code.
 - **Explain as you go.** After each change, give a 2–4 line summary and tell me how to test it manually.

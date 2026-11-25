@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in — Panel Dex</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/auth.js"></script>
+  <script src="js/book.js"></script>
+</head>
+<body>
+  <script src="js/background.js"></script>
+
+  <div class="book">
+    <!-- Site header: logo, navigation, search -->
+    <header class="site-header">
+      <a href="index.html" class="logo" aria-label="Panel Dex home">
+        <span class="logo-panel">Panel</span><span class="logo-dex">Dex</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Main">
+        <ul>
+          <li><a href="series.html">Series</a></li>
+          <li class="only-in"><a href="feed.html">Reviews</a></li>
+          <li class="only-in"><a href="new.html">Log a series</a></li>
+          <li class="only-out"><a href="login.html" aria-current="page">Sign in</a></li>
+          <li class="only-out"><a href="login.html#register">Create account</a></li>
+          <li class="only-in"><span class="username" data-username></span></li>
+          <li class="only-in"><a href="login.html" data-logout>Logout</a></li>
+        </ul>
+      </nav>
+
+      <form class="search" role="search" action="series.html">
+        <label for="site-search" class="visually-hidden">Search manga and manhwa</label>
+        <input type="search" id="site-search" name="q" placeholder="Search series">
+      </form>
+    </header>
+
+    <main class="page">
+      <div class="split">
+        <div class="panel tone-cyan split-art" aria-hidden="true">
+          <p class="caption">Meanwhile, at the front door…</p>
+          <p class="sfx">Knock knock</p>
+          <p class="bubble">Who goes there?</p>
+        </div>
+        <div>
+          <form class="form" id="login-form">
+            <h1 class="title">Sign in</h1>
+            <label for="login-username">Username</label>
+            <input id="login-username" name="username" autocomplete="username" required>
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" name="password" autocomplete="current-password" required>
+            <p class="form-error" role="alert"></p>
+            <button type="submit" class="btn btn-primary">Sign in</button>
+            <p>New here? <a href="#register" class="text-link">Create an account</a></p>
+          </form>
+
+          <form class="form" id="register-form" hidden>
+            <h1 class="title">Create account</h1>
+            <label for="register-username">Username</label>
+            <input id="register-username" name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores only" required>
+            <label for="register-password">Password (8 or more characters)</label>
+            <input type="password" id="register-password" name="password" autocomplete="new-password" minlength="8" required>
+            <p class="form-error" role="alert"></p>
+            <button type="submit" class="btn btn-primary">Create account</button>
+            <p>Already have one? <a href="#login" class="text-link">Sign in</a></p>
+          </form>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p class="chapter-links"><a href="index.html">◀ Cover</a><span class="folio">Prologue</span><a href="series.html">Next: Series ▶</a></p>
+      <p>Panel Dex, a class project. Series data from Jikan and MyAnimeList; covers belong to their creators.</p>
+    </footer>
+  </div>
+
+
+  <script src="js/login.js"></script>
+</body>
+</html>

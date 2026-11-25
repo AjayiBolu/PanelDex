@@ -1,0 +1,933 @@
+/* ==========================================================
+   Panel Dex — main stylesheet
+   Look: a printed comic book. Reuse these classes on every page.
+   ========================================================== */
+
+/* ---------- Design tokens ---------- */
+:root {
+  /* Printing-ink colors */
+  --ink:    #17131f;
+  --paper:  #fbf3df;
+  --white:  #fffdf7;
+  --yellow: #ffcf33;
+  --red:    #d62839;
+  --cyan:   #7fd6e8;
+  --muted:  #5b5266;  /* secondary text on paper */
+
+  /* Type: heavy lettering for titles, a soft hand for speech */
+  --font-title:  Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif;
+  --font-body:   "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --font-speech: "Comic Sans MS", "Chalkboard SE", "Comic Neue", "Trebuchet MS", cursive;
+
+  /* Ink lines */
+  --line: 3px solid var(--ink);
+  --drop: 5px 5px 0 var(--ink);
+  --dots: radial-gradient(circle, rgba(23, 19, 31, 0.16) 1.4px, transparent 1.8px) 0 0 / 9px 9px;
+}
+
+/* ---------- Base ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+
+h1, h2, h3, p {
+  margin: 0;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+/* Hides text visually but keeps it for screen readers */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Links that depend on login (classes set by js/auth.js) */
+.logged-out .only-in,
+.logged-in .only-out,
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Scrolling manhwa wall (js/background.js) ---------- */
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  gap: 10px;
+  overflow: hidden;
+  contain: strict;       /* nothing in here can affect the page's layout */
+  pointer-events: none;
+}
+
+/* One still layer that darkens the covers so the book stands out */
+.wall::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(23, 19, 31, 0.5);
+}
+
+.wall-column {
+  flex: 1 1 0;
+  height: max-content;
+  min-width: 0;
+  will-change: transform;
+  animation: wall-scroll 80s linear infinite;
+}
+
+.wall-column:nth-child(even) {
+  animation-direction: reverse;
+}
+
+.wall.paused .wall-column {
+  animation-play-state: paused;
+}
+
+.wall-column img {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 10px;
+  object-fit: cover;
+  background: #2a2436;
+}
+
+/* Covers are in the column twice, so half its height is one full loop */
+@keyframes wall-scroll {
+  to { transform: translate3d(0, -50%, 0); }
+}
+
+.wall-button {
+  position: fixed;
+  left: 10px;
+  bottom: 10px;
+  padding: 5px 10px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+  font: 700 0.75rem var(--font-body);
+  cursor: pointer;
+}
+
+/* ---------- The book ---------- */
+.book {
+  max-width: 980px;
+  margin: 28px auto;
+  border: 4px solid var(--ink);
+  background: var(--paper);
+  /* the edges of the pages underneath */
+  box-shadow:
+    4px 4px 0 var(--white), 6px 6px 0 var(--ink),
+    10px 10px 0 var(--white), 12px 12px 0 var(--ink);
+}
+
+.page {
+  min-height: 560px;
+  padding: 32px 36px;
+  background:
+    linear-gradient(to right, rgba(23, 19, 31, 0.22), transparent 26px), /* shadow by the spine */
+    var(--paper);
+}
+
+/* ---------- Header ---------- */
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 12px 20px;
+  border-bottom: 4px solid var(--ink);
+  background: var(--dots), var(--white); /* manga screentone */
+}
+
+.logo {
+  display: flex;
+  margin-right: auto;
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+
+.logo span {
+  padding: 5px 9px;
+  border: var(--line);
+}
+
+.logo-panel {
+  background: var(--white);
+}
+
+.logo-dex {
+  margin-left: -3px;
+  background: var(--ink);
+  color: var(--white);
+}
+
+.main-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.main-nav a,
+.username {
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.main-nav a:hover,
+.main-nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+.username {
+  padding: 2px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--white);
+}
+
+.search input {
+  width: 140px;
+  padding: 6px 10px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+/* ---------- Comic lettering ---------- */
+.title {
+  display: inline-block;
+  margin-bottom: 22px;
+  padding: 4px 18px 6px;
+  border: var(--line);
+  background: var(--red);
+  box-shadow: var(--drop);
+  color: var(--white);
+  font-family: var(--font-title);
+  font-size: 2.1rem;
+  font-weight: 400;
+  letter-spacing: 1px;
+  line-height: 1.15;
+  text-transform: uppercase;
+  transform: rotate(-1.5deg);
+}
+
+/* Narrator's box */
+.caption {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 12px;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  font-family: var(--font-speech);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.caption:empty {
+  display: none;
+}
+
+/* Speech bubble with a tail */
+.bubble {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  padding: 12px 18px;
+  border: var(--line);
+  border-radius: 22px;
+  background: var(--white);
+  font-family: var(--font-speech);
+  overflow-wrap: anywhere;
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 30px;
+  bottom: -13px;
+  width: 20px;
+  height: 20px;
+  border-right: var(--line);
+  border-bottom: var(--line);
+  background: linear-gradient(135deg, transparent 50%, var(--white) 50%);
+  transform: skewX(35deg) scaleY(0.8) rotate(45deg);
+}
+
+/* Sound effect */
+.sfx {
+  color: var(--white);
+  font-family: var(--font-title);
+  font-size: 2.6rem;
+  letter-spacing: 2px;
+  line-height: 1;
+  text-transform: uppercase;
+  -webkit-text-stroke: 7px var(--ink);
+  paint-order: stroke fill;
+  transform: rotate(-6deg);
+}
+
+/* Starburst sticker */
+.burst {
+  display: grid;
+  place-items: center;
+  width: 130px;
+  aspect-ratio: 1;
+  background: var(--red);
+  color: var(--white);
+  font-family: var(--font-title);
+  font-size: 1.15rem;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+  transform: rotate(10deg);
+  clip-path: polygon(50% 0, 59% 17%, 75% 5%, 76% 24%, 95% 22%, 85% 39%, 100% 50%, 85% 61%, 95% 78%, 76% 76%, 75% 95%, 59% 83%, 50% 100%, 41% 83%, 25% 95%, 24% 76%, 5% 78%, 15% 61%, 0 50%, 15% 39%, 5% 22%, 24% 24%, 25% 5%, 41% 17%);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-block;
+  padding: 8px 16px;
+  border: var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--yellow);
+}
+
+.btn-danger {
+  background: var(--red);
+  color: var(--white);
+}
+
+.btn-large {
+  padding: 12px 24px;
+  font-size: 1.15rem;
+}
+
+.text-link {
+  font-weight: 700;
+}
+
+/* ---------- Turning pages (js/book.js) ---------- */
+.leaves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.leaf {
+  grid-area: 1 / 1;     /* pages lie on top of each other */
+  background: var(--paper);
+}
+
+.leaf.turning {
+  z-index: 1;
+  transform-origin: left center;
+}
+
+.page-turner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  font-weight: 700;
+}
+
+/* Moving between HTML pages turns the paper too.
+   Browsers without this feature just load the page normally. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+.page {
+  view-transition-name: page;
+}
+
+::view-transition-group(page),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-old(page),
+::view-transition-new(page) {
+  animation: none;
+  mix-blend-mode: normal;
+  transform-origin: left center;
+}
+
+::view-transition-old(page) {
+  z-index: 1;
+  animation: page-turn 0.55s ease-in-out both;
+}
+
+html:active-view-transition-type(back)::view-transition-old(page) {
+  z-index: 0;
+  animation: page-stay 0.55s both;
+}
+
+html:active-view-transition-type(back)::view-transition-new(page) {
+  z-index: 1;
+  animation: page-turn 0.55s ease-in-out reverse both;
+}
+
+@keyframes page-turn {
+  80% { transform: perspective(1800px) rotateY(-80deg); opacity: 1; }
+  to  { transform: perspective(1800px) rotateY(-100deg); opacity: 0; }
+}
+
+@keyframes page-stay {
+  from, to { opacity: 1; }
+}
+
+/* ---------- Panels ---------- */
+.comic {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 180px;
+  padding: 16px 16px 26px;
+  border: var(--line);
+  overflow: hidden;
+}
+
+.panel-wide {
+  grid-column: 1 / -1;
+}
+
+.panel .sfx {
+  align-self: flex-end;
+}
+
+.tone-yellow { background: var(--dots), var(--yellow); }
+.tone-cyan   { background: var(--dots), var(--cyan); }
+.tone-red    { background: var(--dots), #f28a8f; }
+.tone-paper  { background: var(--dots), var(--white); }
+
+/* ---------- Landing page ---------- */
+.front-cover {
+  position: relative;
+}
+
+.issue {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 12px;
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* Manga title on a band of speed lines */
+.masthead {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(14px, 4vw, 36px);
+  margin: 14px 0;
+  padding: 18px 12px;
+  border: var(--line);
+  background:
+    radial-gradient(ellipse 62% 95% at center, var(--white) 55%, transparent),
+    repeating-conic-gradient(from 1deg at 50% 50%,
+      var(--ink) 0deg 0.7deg, var(--white) 0.9deg 3deg, var(--ink) 3.1deg 3.4deg, var(--white) 3.6deg 5deg);
+}
+
+.masthead-title {
+  position: relative;
+  margin-right: 0.34em; /* room for the accent marks */
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-size: clamp(2.6rem, 12vw, 8rem);
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  -webkit-text-stroke: 8px var(--white); /* white edge keeps the ink clear of the lines */
+  paint-order: stroke fill;
+  transform: skewX(-8deg);
+}
+
+/* The two accent strokes that turn a soft kana into a hard one: ゛ */
+.dakuten::before,
+.dakuten::after {
+  content: "";
+  position: absolute;
+  top: -0.06em;
+  right: -0.14em;
+  width: 0.11em;
+  height: 0.3em;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 12%, 78% 100%, 45% 100%); /* brush stroke */
+  transform: rotate(-28deg);
+}
+
+.dakuten::after {
+  top: -0.12em;
+  right: -0.33em;
+}
+
+.masthead-kana {
+  padding: 8px 4px;
+  background: var(--ink);
+  color: var(--white);
+  font-family: "Yu Gothic", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif;
+  font-size: clamp(0.6rem, 2vw, 1.15rem);
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+/* Slanted panels, like a splash page */
+.cover-art {
+  display: flex;
+  height: 400px;
+  margin-top: 14px;
+  border: var(--line);
+  background: var(--ink);
+  overflow: hidden;
+}
+
+.cover-art img {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  margin: 0 -14px;
+  object-fit: cover;
+  object-position: center 25%;
+  clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%);
+}
+
+/* The cover is printed in black and white, like a manga */
+.front-cover .caption {
+  background: var(--white);
+}
+
+.front-cover .burst {
+  background: var(--ink);
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  width: 150px;
+}
+
+.cover-cta {
+  margin-top: 22px;
+}
+
+.cover-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.cover {
+  display: block;
+  aspect-ratio: 3 / 4;
+  border: var(--line);
+  overflow: hidden;
+}
+
+.cover:hover {
+  box-shadow: var(--drop);
+}
+
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.last-page {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 24px;
+  min-height: 480px;
+  text-align: center;
+}
+
+.last-page .bubble {
+  font-size: 1.3rem;
+}
+
+/* ---------- Filters and series ---------- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.filters label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.filters input,
+.filters select,
+.form input,
+.form select,
+.form textarea {
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+}
+
+.filters input {
+  width: 280px;
+}
+
+#series-book,
+#feed-book {
+  margin-top: 20px;
+}
+
+.series-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-content: start;
+  gap: 18px;
+}
+
+.series-card {
+  padding: 8px 8px 12px;
+  border: var(--line);
+  background: var(--white);
+  overflow-wrap: anywhere;
+}
+
+.series-card a {
+  text-decoration: none;
+}
+
+.series-card:hover {
+  box-shadow: var(--drop);
+}
+
+.series-card .text-link {
+  text-decoration: underline;
+}
+
+.series-cover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border: 2px solid var(--ink);
+  object-fit: cover;
+  background: var(--dots), var(--cyan); /* shows when there is no cover */
+}
+
+.series-title {
+  margin-top: 8px;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.series-details {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* ---------- Posts ---------- */
+.feed-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 18px;
+}
+
+.post-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 16px;
+  border: var(--line);
+  background: var(--dots), var(--white);
+  overflow-wrap: anywhere;
+}
+
+/* Comic layout: the first and fourth panels run wide */
+.feed-panels .post-card:nth-child(1),
+.feed-panels .post-card:nth-child(4) {
+  grid-column: 1 / -1;
+}
+
+.post-title {
+  padding-right: 70px; /* room for the burst */
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.post-title + .series-details {
+  padding-right: 64px;
+}
+
+.rating-burst {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  width: 92px;
+  font-size: 0.85rem;
+}
+
+.post-rating {
+  color: var(--red);
+  font-size: 1.15rem;
+}
+
+.post-review {
+  margin: 8px 0 20px;
+  white-space: pre-line; /* keeps the writer's line breaks */
+}
+
+article.post-card {
+  grid-template-columns: 220px minmax(0, 1fr);
+  margin-top: 16px;
+}
+
+article.post-card .post-title {
+  font-family: var(--font-title);
+  font-size: 2.2rem;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.post-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+/* ---------- Forms ---------- */
+.form {
+  max-width: 560px;
+}
+
+.form label {
+  display: block;
+  margin: 14px 0 4px;
+  font-weight: 700;
+}
+
+.form input,
+.form select,
+.form textarea {
+  width: 100%;
+}
+
+.form-error {
+  min-height: 1.5em;
+  margin: 12px 0;
+  color: #b3142a;
+  font-weight: 700;
+}
+
+.form .btn + .btn {
+  margin-left: 10px;
+}
+
+.form > p:last-child {
+  margin-top: 16px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+
+.split-art {
+  min-height: 440px;
+}
+
+/* ---------- Footer ---------- */
+.site-footer {
+  padding: 14px 20px;
+  border-top: 4px solid var(--ink);
+  background: var(--white);
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.chapter-links {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.chapter-links > :first-child {
+  text-align: left;
+}
+
+.chapter-links .folio ~ a {
+  text-align: right;
+}
+
+.folio {
+  padding: 2px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 800px) {
+  .book {
+    margin: 10px 18px 60px 8px; /* leaves room for the page edges */
+  }
+
+  .page {
+    padding: 24px 18px 24px 28px; /* clears the spine shadow */
+  }
+
+  .series-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .feed-panels,
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split-art {
+    min-height: 220px;
+  }
+
+  .cover-art {
+    height: 300px;
+  }
+
+  .masthead-title {
+    -webkit-text-stroke-width: 5px;
+  }
+}
+
+@media (max-width: 480px) {
+  .title {
+    font-size: 1.6rem;
+  }
+
+  .comic {
+    grid-template-columns: 1fr;
+  }
+
+  .cover-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .search,
+  .search input {
+    width: 100%;
+  }
+
+  .post-card,
+  article.post-card {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+
+  article.post-card .post-title {
+    font-size: 1.5rem;
+  }
+
+  .chapter-links {
+    font-size: 0.85rem;
+  }
+}

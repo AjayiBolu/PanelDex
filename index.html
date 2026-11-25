@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Dex — Your manga &amp; manhwa, in ink</title>
+  <meta name="description" content="Log, rate and review the manga and manhwa you read, inside a comic book.">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/auth.js"></script>
+  <script src="js/book.js"></script>
+</head>
+<body>
+  <script src="js/background.js"></script>
+
+  <div class="book">
+    <!-- Site header: logo, navigation, search -->
+    <header class="site-header">
+      <a href="index.html" class="logo" aria-label="Panel Dex home">
+        <span class="logo-panel">Panel</span><span class="logo-dex">Dex</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Main">
+        <ul>
+          <li><a href="series.html">Series</a></li>
+          <li class="only-in"><a href="feed.html">Reviews</a></li>
+          <li class="only-in"><a href="new.html">Log a series</a></li>
+          <li class="only-out"><a href="login.html">Sign in</a></li>
+          <li class="only-out"><a href="login.html#register">Create account</a></li>
+          <li class="only-in"><span class="username" data-username></span></li>
+          <li class="only-in"><a href="login.html" data-logout>Logout</a></li>
+        </ul>
+      </nav>
+
+      <form class="search" role="search" action="series.html">
+        <label for="site-search" class="visually-hidden">Search manga and manhwa</label>
+        <input type="search" id="site-search" name="q" placeholder="Search series">
+      </form>
+    </header>
+
+    <main class="page">
+      <div id="home-book">
+        <!-- Page 1: front cover -->
+        <section class="front-cover" aria-label="Cover">
+          <p class="issue"><span>No. 1</span><span>2026</span><span>Free!</span></p>
+          <!-- Manga title: black ink, dakuten accent marks, katakana reading at the side -->
+          <div class="masthead">
+            <h1 class="masthead-title">Panel Dex<span class="dakuten" aria-hidden="true"></span></h1>
+            <p class="masthead-kana" lang="ja" aria-hidden="true">パネルデックス</p>
+          </div>
+          <p class="caption">Every series leaves a mark. Keep yours in ink.</p>
+          <div class="cover-art" id="cover-art" aria-hidden="true"></div>
+          <p class="burst" aria-hidden="true">Manga<br>+<br>Manhwa</p>
+          <p class="cover-cta">
+            <a href="login.html#register" class="btn btn-primary btn-large only-out">Start your story</a>
+            <a href="new.html" class="btn btn-primary btn-large only-in">Log a series</a>
+          </p>
+        </section>
+
+        <!-- Page 2: how it works, told as a comic -->
+        <section aria-labelledby="how-heading">
+          <h2 class="title" id="how-heading">How it works</h2>
+          <div class="comic">
+            <article class="panel panel-wide tone-yellow">
+              <p class="caption">3:07 a.m. Chapter 112…</p>
+              <p class="sfx" aria-hidden="true">Flip flip flip</p>
+              <p class="bubble">Wait. Which chapter did I stop at on the other one?</p>
+            </article>
+            <article class="panel tone-cyan">
+              <h3 class="caption">Log it</h3>
+              <p class="bubble">Mark it reading, completed, or saved for later.</p>
+            </article>
+            <article class="panel tone-red">
+              <h3 class="caption">Rate it</h3>
+              <p class="sfx" aria-hidden="true">Kaboom!</p>
+              <p class="bubble">From THUD to KABOOM, one to five.</p>
+            </article>
+            <article class="panel panel-wide tone-paper">
+              <h3 class="caption">Say it</h3>
+              <p class="bubble">Put your review in a speech bubble for other readers to see.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- Page 3: popular series -->
+        <section aria-labelledby="popular-heading">
+          <h2 class="title" id="popular-heading">On the shelf</h2>
+          <ul class="cover-row" id="cover-row"></ul>
+          <p><a href="series.html" class="btn">See every series</a></p>
+        </section>
+
+        <!-- Page 4: last page -->
+        <section class="last-page" aria-labelledby="end-heading">
+          <h2 class="title" id="end-heading">To be continued…</h2>
+          <p class="bubble">The next page is yours to write.</p>
+          <p>
+            <a href="login.html#register" class="btn btn-primary btn-large only-out">Create account</a>
+            <a href="feed.html" class="btn btn-primary btn-large only-in">Read the reviews</a>
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p class="chapter-links"><span></span><span class="folio">Cover</span><a href="series.html">Next: Series ▶</a></p>
+      <p>Panel Dex, a class project. Series data from Jikan and MyAnimeList; covers belong to their creators.</p>
+    </footer>
+  </div>
+
+
+  <script src="js/jikan.js"></script>
+  <script src="js/starter-series.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

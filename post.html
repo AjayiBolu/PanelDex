@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Post — Panel Dex</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/auth.js"></script>
+  <script src="js/book.js"></script>
+  <script>requireLogin();</script>
+</head>
+<body>
+  <script src="js/background.js"></script>
+
+  <div class="book">
+    <!-- Site header: logo, navigation, search -->
+    <header class="site-header">
+      <a href="index.html" class="logo" aria-label="Panel Dex home">
+        <span class="logo-panel">Panel</span><span class="logo-dex">Dex</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Main">
+        <ul>
+          <li><a href="series.html">Series</a></li>
+          <li class="only-in"><a href="feed.html">Reviews</a></li>
+          <li class="only-in"><a href="new.html">Log a series</a></li>
+          <li class="only-out"><a href="login.html">Sign in</a></li>
+          <li class="only-out"><a href="login.html#register">Create account</a></li>
+          <li class="only-in"><span class="username" data-username></span></li>
+          <li class="only-in"><a href="login.html" data-logout>Logout</a></li>
+        </ul>
+      </nav>
+
+      <form class="search" role="search" action="series.html">
+        <label for="site-search" class="visually-hidden">Search manga and manhwa</label>
+        <input type="search" id="site-search" name="q" placeholder="Search series">
+      </form>
+    </header>
+
+    <main class="page">
+      <p><a href="feed.html" class="text-link">← All reviews</a></p>
+      <p id="post-message" role="alert"></p>
+      <div id="post"></div>
+      <p class="post-actions" id="owner-actions" hidden>
+        <a href="edit.html" class="btn btn-primary" id="edit-link">Edit</a>
+        <button type="button" class="btn btn-danger" id="delete-button">Delete</button>
+      </p>
+    </main>
+
+    <footer class="site-footer">
+      <p class="chapter-links"><a href="feed.html">◀ Reviews</a><span class="folio">Chapter 2</span><a href="new.html">Next: Log a series ▶</a></p>
+      <p>Panel Dex, a class project. Series data from Jikan and MyAnimeList; covers belong to their creators.</p>
+    </footer>
+  </div>
+
+
+  <script src="js/store.js"></script>
+  <script src="js/post-card.js"></script>
+  <script src="js/post.js"></script>
+</body>
+</html>
