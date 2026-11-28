@@ -13,11 +13,25 @@ function getCurrentUser() {
   return document.documentElement.dataset.user || null;
 }
 
+// Shown when the page didn't come from server.py (for example VS Code's Live Server,
+// which can only send files and has no database).
+const SERVER_HELP = "Accounts need the Panel Dex server. Start it with “python3 server.py” " +
+  "(from Windows: “wsl python3 server.py”), then open http://localhost:8000";
+
+// True if the server.py API is answering this page.
+async function serverIsRunning() {
+  if (location.protocol === "file:") return false;
+  try {
+    const response = await fetch("/api/me");
+    return (response.headers.get("Content-Type") || "").includes("application/json");
+  } catch (error) {
+    return false;
+  }
+}
+
 // Talks to the server's API and returns its JSON answer, or throws a readable error.
 async function callServer(method, path, data) {
-  if (location.protocol === "file:") {
-    throw new Error("Start the site with “python3 server.py”, then open http://localhost:8000");
-  }
+  if (location.protocol === "file:") throw new Error(SERVER_HELP);
   const options = { method, headers: { "Content-Type": "application/json" } };
   if (data !== undefined) options.body = JSON.stringify(data);
 
@@ -25,7 +39,11 @@ async function callServer(method, path, data) {
   try {
     response = await fetch(path, options);
   } catch (error) {
-    throw new Error("Can’t reach the Panel Dex server. Is server.py running?");
+    throw new Error("Can’t reach the Panel Dex server. Is server.py still running?");
+  }
+  // Anything but JSON means another program served this page, not server.py.
+  if (!(response.headers.get("Content-Type") || "").includes("application/json")) {
+    throw new Error(SERVER_HELP);
   }
   const answer = await response.json().catch(() => ({}));
   // Signed out in the meantime (for example the session ran out): go sign in again.

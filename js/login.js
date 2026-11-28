@@ -35,4 +35,12 @@ if (getCurrentUser()) {
   connectForm(registerForm, register);
   window.addEventListener("hashchange", showRightForm);
   showRightForm();
+
+  // Warn straight away if the site isn't running on server.py, instead of after typing.
+  serverIsRunning().then(running => {
+    if (running) return;
+    for (const form of [loginForm, registerForm]) {
+      form.querySelector(".form-error").textContent = SERVER_HELP;
+    }
+  });
 }

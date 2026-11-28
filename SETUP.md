@@ -65,6 +65,15 @@ python3 server.py
 ```
 
 Open http://localhost:8000 and keep the terminal open. Press Ctrl+C to stop.
+
+From VS Code's normal (PowerShell) terminal, this does the same thing:
+
+```
+wsl python3 /mnt/c/Users/bolua/Downloads/letterboxd/PanelDex/server.py
+```
+
+Don't use VS Code's **Live Server** (port 5500) or `python3 -m http.server`. They only send files,
+so creating an account or saving a post won't work.
 Accounts and posts are saved in `data/panel-dex.db` (SQLite), so they are still there after a restart.
 To start over with no accounts or posts, stop the server and delete the `data` folder.
 

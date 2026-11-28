@@ -27,7 +27,7 @@ If a change would break any of these, stop and tell me before doing it.
   - Always use `?` placeholders in SQL, never build queries by joining strings.
   - The server sends only site files (.html, .css, .js, images). Never serve `data/`, `.py` or `.md` files. `data/` is git-ignored.
 - **Posts** are in the `posts` table. `js/store.js` calls the API (`GET/POST /api/posts`, `GET/PUT/DELETE /api/posts/<id>`); its functions return promises. The server validates every post and only lets the owner update or delete it.
-- Run the site with `python3 server.py`. Opening the HTML files directly, or with `python3 -m http.server`, can't sign in.
+- Run the site with `python3 server.py` (from Windows: `wsl python3 server.py`; Windows has no Python installed). Opening the HTML files directly, VS Code Live Server (port 5500), or `python3 -m http.server` can't sign in; the login page then shows `SERVER_HELP` from `js/auth.js`.
 - Do not add a third-party library or a different database unless I explicitly approve it.
 
 ## Manga and manhwa data: Jikan API
