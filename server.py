@@ -1,0 +1,444 @@
+"""Panel Dex web server: serves the site and keeps accounts and posts in a SQLite database.
+
+Run it from this folder, then open http://localhost:8000
+    python3 server.py
+
+Uses only Python's standard library, so there is nothing to install.
+Accounts, sign-in sessions and posts live in data/panel-dex.db (tables in schema.sql).
+
+API (all JSON):
+    POST   /api/register  /api/login  /api/logout
+    GET    /api/me
+    GET    /api/posts            every post, newest first        (signed in)
+    GET    /api/posts/<id>       one post                        (signed in)
+    POST   /api/posts            create a post                   (signed in)
+    PUT    /api/posts/<id>       update your own post            (signed in, owner)
+    DELETE /api/posts/<id>       delete your own post            (signed in, owner)
+"""
+
+import hashlib
+import hmac
+import html
+import json
+import os
+import re
+import secrets
+import sqlite3
+import sys
+from datetime import datetime, timedelta, timezone
+from http import cookies
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import quote, urlsplit
+
+ROOT = Path(__file__).resolve().parent
+DATABASE = Path(os.environ.get("PANEL_DEX_DB", ROOT / "data" / "panel-dex.db"))
+PORT = int(os.environ.get("PORT", "8000"))
+
+COOKIE_NAME = "panel_dex_session"
+REMEMBER_DAYS = 30        # "Keep me signed in" lasts this long
+SHORT_SESSION_HOURS = 12  # otherwise the session ends when the browser closes, or after this
+HASH_ITERATIONS = 600_000
+
+# Pages that need a signed-in user. Visitors are sent to the login page first.
+PROTECTED_PAGES = {"/feed.html", "/new.html", "/post.html", "/edit.html"}
+# Only these kinds of files are sent to the browser, so the database and code stay private.
+PUBLIC_FILES = {".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".webp"}
+USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_]{3,20}")
+POST_URL = re.compile(r"/api/posts(?:/(\d{1,18}))?")
+POST_TYPES = ("Manga", "Manhwa")
+POST_STATUSES = ("Reading", "Completed", "Plan to read")
+
+# Turns a posts row (joined with users) into the JSON the pages use.
+POST_COLUMNS = """posts.id, users.username AS owner, posts.title, posts.type, posts.author,
+    posts.genre, posts.cover_url, posts.status, posts.rating, posts.review,
+    posts.created_at, posts.updated_at"""
+
+
+# ---------- Database ----------
+
+def connect():
+    database = sqlite3.connect(DATABASE)
+    database.row_factory = sqlite3.Row
+    database.execute("PRAGMA foreign_keys = ON")
+    return database
+
+
+def create_tables():
+    DATABASE.parent.mkdir(parents=True, exist_ok=True)
+    with connect() as database:
+        database.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+
+
+def iso_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def post_json(row):
+    return {
+        "id": str(row["id"]), "owner": row["owner"], "title": row["title"], "type": row["type"],
+        "author": row["author"], "genre": row["genre"], "coverUrl": row["cover_url"],
+        "status": row["status"], "rating": row["rating"], "review": row["review"],
+        "createdAt": row["created_at"], "updatedAt": row["updated_at"],
+    }
+
+
+# Cleans what the form sent. Returns (post, None), or (None, error message).
+def check_post(data):
+    text = lambda name: str(data.get(name) or "").strip()
+    post = {
+        "title": text("title"), "type": text("type"), "author": text("author"), "genre": text("genre"),
+        "cover_url": text("coverUrl"), "status": text("status"), "review": text("review"),
+        "rating": None,
+    }
+    if str(data.get("rating") or "").strip():
+        try:
+            post["rating"] = int(str(data.get("rating")))
+        except ValueError:
+            return None, "Ratings go from 1 to 5."
+
+    if not post["title"]:
+        return None, "Please enter a title."
+    if post["type"] not in POST_TYPES:
+        return None, "Please choose manga or manhwa."
+    if post["status"] not in POST_STATUSES:
+        return None, "Please choose a status."
+    if post["cover_url"] and not re.match(r"https?://", post["cover_url"], re.IGNORECASE):
+        return None, "The cover link must start with http:// or https://."
+    if post["rating"] is not None and not 1 <= post["rating"] <= 5:
+        return None, "Ratings go from 1 to 5."
+    if post["status"] != "Plan to read" and (post["rating"] is None or not post["review"]):
+        return None, "Please add a rating and a review."
+    limits = {"title": 200, "author": 200, "genre": 200, "cover_url": 2000, "review": 5000}
+    for name, limit in limits.items():
+        if len(post[name]) > limit:
+            return None, f"That {name.replace('_url', '')} is too long ({limit} characters at most)."
+    return post, None
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def as_text(moment):
+    return moment.strftime("%Y-%m-%d %H:%M:%S")  # same format as SQLite's datetime()
+
+
+# ---------- Passwords and sessions ----------
+
+def hash_password(password, salt=None):
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), HASH_ITERATIONS)
+    return f"pbkdf2_sha256${HASH_ITERATIONS}${salt}${digest.hex()}"
+
+
+def password_matches(password, stored):
+    _, iterations, salt, expected = stored.split("$")
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), int(iterations))
+    return hmac.compare_digest(digest.hex(), expected)
+
+
+# Checked when a username doesn't exist, so a wrong username takes as long as a wrong password.
+DUMMY_HASH = hash_password(secrets.token_hex(8))
+
+
+def hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def start_session(database, user_id, remember):
+    token = secrets.token_urlsafe(32)
+    length = timedelta(days=REMEMBER_DAYS) if remember else timedelta(hours=SHORT_SESSION_HOURS)
+    database.execute(
+        "INSERT INTO sessions (token_hash, user_id, remember_me, expires_at) VALUES (?, ?, ?, ?)",
+        (hash_token(token), user_id, int(remember), as_text(now() + length)),
+    )
+    database.execute("DELETE FROM sessions WHERE expires_at < ?", (as_text(now()),))
+    return token
+
+
+def session_cookie(token, remember):
+    cookie = f"{COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax"
+    # With Max-Age the browser keeps the cookie after it closes; without it, it doesn't.
+    return cookie + (f"; Max-Age={REMEMBER_DAYS * 24 * 3600}" if remember else "")
+
+
+def clear_cookie():
+    return f"{COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+
+
+# ---------- Web server ----------
+
+class PanelDexHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    # Reads the session cookie and returns the signed-in user's row (id, username), or None.
+    def signed_in(self):
+        jar = cookies.SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except cookies.CookieError:
+            return None
+        if COOKIE_NAME not in jar:
+            return None
+        with connect() as database:
+            row = database.execute(
+                """SELECT users.id, users.username FROM sessions
+                   JOIN users ON users.id = sessions.user_id
+                   WHERE sessions.token_hash = ? AND sessions.expires_at > ?""",
+                (hash_token(jar[COOKIE_NAME].value), as_text(now())),
+            ).fetchone()
+        return row
+
+    def current_user(self):
+        user = self.signed_in()
+        return user["username"] if user else None
+
+    def send_json(self, status, data, cookie=None):
+        body = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def redirect(self, location):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+    # ----- Pages -----
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        page = "/index.html" if url.path == "/" else url.path
+
+        if page == "/api/me":
+            return self.send_json(200, {"username": self.current_user()})
+        if POST_URL.fullmatch(page):
+            return self.read_posts(POST_URL.fullmatch(page).group(1))
+
+        if Path(page).suffix.lower() not in PUBLIC_FILES or page.startswith("/data/"):
+            return self.send_error(404)
+
+        if page.endswith(".html"):
+            return self.send_page(page, url.query)
+        return super().do_GET()
+
+    def do_HEAD(self):
+        self.send_error(405)
+
+    def send_page(self, page, query):
+        user = self.current_user()
+        if page in PROTECTED_PAGES and not user:
+            next_page = page.lstrip("/") + (f"?{query}" if query else "")
+            return self.redirect(f"/login.html?next={quote(next_page, safe='')}")
+
+        file = Path(self.translate_path(page))
+        if not file.is_file():
+            return self.send_error(404)
+
+        # Tell the page who is signed in. js/auth.js reads this data-user attribute.
+        text = file.read_text(encoding="utf-8")
+        if user:
+            text = text.replace('<html lang="en">', f'<html lang="en" data-user="{html.escape(user)}">', 1)
+        body = text.encode("utf-8")
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")  # the Back button can't show a page after logout
+        self.end_headers()
+        self.wfile.write(body)
+
+    # ----- Writing: accounts and posts -----
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        routes = {"/api/register": self.register, "/api/login": self.login,
+                  "/api/logout": self.logout, "/api/posts": self.create_post}
+        if path not in routes:
+            return self.send_error(404)
+        self.handle_write(routes[path])
+
+    def do_PUT(self):
+        match = POST_URL.fullmatch(urlsplit(self.path).path)
+        if not match or not match.group(1):
+            return self.send_error(404)
+        self.handle_write(lambda data: self.update_post(int(match.group(1)), data))
+
+    def do_DELETE(self):
+        match = POST_URL.fullmatch(urlsplit(self.path).path)
+        if not match or not match.group(1):
+            return self.send_error(404)
+        self.handle_write(lambda data: self.delete_post(int(match.group(1))))
+
+    def handle_write(self, action):
+        # Only accept JSON from our own pages. Other websites can't send this kind of request.
+        origin = self.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != self.headers.get("Host"):
+            return self.send_json(403, {"error": "Request blocked."})
+        if not self.headers.get("Content-Type", "").startswith("application/json"):
+            return self.send_json(415, {"error": "Send JSON."})
+
+        try:
+            length = min(int(self.headers.get("Content-Length", 0)), 10_000)
+            data = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(data, dict):
+                raise ValueError
+        except ValueError:
+            return self.send_json(400, {"error": "Bad request."})
+        action(data)
+
+    def read_login(self, data):
+        username = str(data.get("username", "")).strip()
+        password = str(data.get("password", ""))
+        return username, password, data.get("remember") is True
+
+    def register(self, data):
+        username, password, remember = self.read_login(data)
+        if not USERNAME_PATTERN.fullmatch(username):
+            return self.send_json(400, {"error": "Usernames need 3–20 letters, numbers or underscores."})
+        if not 8 <= len(password) <= 200:
+            return self.send_json(400, {"error": "Passwords need 8 to 200 characters."})
+
+        with connect() as database:
+            try:
+                cursor = database.execute(
+                    "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+                    (username, hash_password(password)),
+                )
+            except sqlite3.IntegrityError:
+                return self.send_json(409, {"error": "That username is taken."})
+            token = start_session(database, cursor.lastrowid, remember)
+        self.send_json(201, {"username": username}, session_cookie(token, remember))
+
+    def login(self, data):
+        username, password, remember = self.read_login(data)
+        with connect() as database:
+            user = database.execute(
+                "SELECT id, username, password_hash FROM users WHERE username = ?", (username,)
+            ).fetchone()
+            if not password_matches(password, user["password_hash"] if user else DUMMY_HASH) or not user:
+                return self.send_json(401, {"error": "Wrong username or password."})
+            token = start_session(database, user["id"], remember)
+        self.send_json(200, {"username": user["username"]}, session_cookie(token, remember))
+
+    def logout(self, data):
+        jar = cookies.SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except cookies.CookieError:
+            pass
+        if COOKIE_NAME in jar:
+            with connect() as database:
+                database.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(jar[COOKIE_NAME].value),))
+        self.send_json(200, {"username": None}, clear_cookie())
+
+    # ----- Posts API -----
+
+    def need_user(self):
+        user = self.signed_in()
+        if not user:
+            self.send_json(401, {"error": "Please sign in again."})
+        return user
+
+    def find_post(self, database, post_id):
+        return database.execute(
+            f"SELECT {POST_COLUMNS}, posts.user_id FROM posts JOIN users ON users.id = posts.user_id WHERE posts.id = ?",
+            (post_id,),
+        ).fetchone()
+
+    # Finds a post the signed-in user may change. Sends the error itself and returns None if not.
+    def find_own_post(self, database, user, post_id):
+        row = self.find_post(database, post_id)
+        if not row:
+            self.send_json(404, {"error": "This post doesn’t exist. It may have been deleted."})
+        elif row["user_id"] != user["id"]:
+            self.send_json(403, {"error": "You can only change your own posts."})
+        else:
+            return row
+        return None
+
+    def read_posts(self, post_id):
+        if not self.need_user():
+            return
+        with connect() as database:
+            if post_id:
+                row = self.find_post(database, int(post_id))
+                if not row:
+                    return self.send_json(404, {"error": "This post doesn’t exist. It may have been deleted."})
+                return self.send_json(200, post_json(row))
+            rows = database.execute(
+                f"SELECT {POST_COLUMNS} FROM posts JOIN users ON users.id = posts.user_id "
+                "ORDER BY posts.created_at DESC, posts.id DESC"
+            ).fetchall()
+        self.send_json(200, [post_json(row) for row in rows])
+
+    def create_post(self, data):
+        user = self.need_user()
+        if not user:
+            return
+        post, error = check_post(data)
+        if error:
+            return self.send_json(400, {"error": error})
+        moment = iso_now()
+        with connect() as database:
+            cursor = database.execute(
+                """INSERT INTO posts (user_id, title, type, author, genre, cover_url, status, rating, review, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (user["id"], post["title"], post["type"], post["author"], post["genre"], post["cover_url"],
+                 post["status"], post["rating"], post["review"], moment, moment),
+            )
+            row = self.find_post(database, cursor.lastrowid)
+        self.send_json(201, post_json(row))
+
+    def update_post(self, post_id, data):
+        user = self.need_user()
+        if not user:
+            return
+        post, error = check_post(data)
+        if error:
+            return self.send_json(400, {"error": error})
+        with connect() as database:
+            if not self.find_own_post(database, user, post_id):
+                return
+            database.execute(
+                """UPDATE posts SET title = ?, type = ?, author = ?, genre = ?, cover_url = ?,
+                   status = ?, rating = ?, review = ?, updated_at = ?
+                   WHERE id = ? AND user_id = ?""",
+                (post["title"], post["type"], post["author"], post["genre"], post["cover_url"],
+                 post["status"], post["rating"], post["review"], iso_now(), post_id, user["id"]),
+            )
+            row = self.find_post(database, post_id)
+        self.send_json(200, post_json(row))
+
+    def delete_post(self, post_id):
+        user = self.need_user()
+        if not user:
+            return
+        with connect() as database:
+            if not self.find_own_post(database, user, post_id):
+                return
+            database.execute("DELETE FROM posts WHERE id = ? AND user_id = ?", (post_id, user["id"]))
+        self.send_json(200, {"deleted": str(post_id)})
+
+
+def main():
+    create_tables()
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), PanelDexHandler)
+    print(f"Panel Dex is running at http://localhost:{PORT}  (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

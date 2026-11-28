@@ -19,7 +19,7 @@ function connectForm(form, action) {
     button.disabled = true;
 
     const data = new FormData(form);
-    action(data.get("username"), data.get("password"))
+    action(data.get("username"), data.get("password"), data.get("remember") === "on")
       .then(() => location.replace(getNextPage()))
       .catch(error => {
         message.textContent = error.message;

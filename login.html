@@ -50,6 +50,7 @@
             <input id="login-username" name="username" autocomplete="username" required>
             <label for="login-password">Password</label>
             <input type="password" id="login-password" name="password" autocomplete="current-password" required>
+            <label class="check"><input type="checkbox" name="remember" checked> Keep me signed in for 30 days</label>
             <p class="form-error" role="alert"></p>
             <button type="submit" class="btn btn-primary">Sign in</button>
             <p>New here? <a href="#register" class="text-link">Create an account</a></p>
@@ -60,7 +61,8 @@
             <label for="register-username">Username</label>
             <input id="register-username" name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores only" required>
             <label for="register-password">Password (8 or more characters)</label>
-            <input type="password" id="register-password" name="password" autocomplete="new-password" minlength="8" required>
+            <input type="password" id="register-password" name="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+            <label class="check"><input type="checkbox" name="remember" checked> Keep me signed in for 30 days</label>
             <p class="form-error" role="alert"></p>
             <button type="submit" class="btn btn-primary">Create account</button>
             <p>Already have one? <a href="#login" class="text-link">Sign in</a></p>

@@ -9,12 +9,15 @@ function fillForm(post) {
 }
 
 if (getCurrentUser()) {
-  try {
-    fillForm(getOwnPost(postId));
-    document.getElementById("cancel-link").href = `post.html?id=${encodeURIComponent(postId)}`;
-    connectPostForm(values => updatePost(postId, values));
-  } catch (error) {
-    form.hidden = true;
-    document.getElementById("edit-message").textContent = error.message;
-  }
+  form.hidden = true; // shown once the post has loaded
+  getOwnPost(postId)
+    .then(post => {
+      fillForm(post);
+      form.hidden = false;
+      document.getElementById("cancel-link").href = `post.html?id=${encodeURIComponent(postId)}`;
+      connectPostForm(values => updatePost(postId, values));
+    })
+    .catch(error => {
+      document.getElementById("edit-message").textContent = error.message;
+    });
 }

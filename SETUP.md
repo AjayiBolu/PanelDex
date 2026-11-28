@@ -46,7 +46,7 @@ gh auth status
 From the project folder:
 
 ```bash
-cd /home/bolua/dev/panel-dex
+cd /mnt/c/Users/bolua/Downloads/letterboxd/PanelDex
 git init -b main
 git add .
 git commit -m "Initial project setup"
@@ -57,10 +57,21 @@ Use `--private` instead of `--public` if your class doesn't need the repo to be 
 
 After this, your code is at `https://github.com/<your-username>/panel-dex`.
 
-## 4. Start Claude Code in the project
+## 4. Run the website
 
 ```bash
-cd /home/bolua/dev/panel-dex
+cd /mnt/c/Users/bolua/Downloads/letterboxd/PanelDex
+python3 server.py
+```
+
+Open http://localhost:8000 and keep the terminal open. Press Ctrl+C to stop.
+Accounts and posts are saved in `data/panel-dex.db` (SQLite), so they are still there after a restart.
+To start over with no accounts or posts, stop the server and delete the `data` folder.
+
+## 5. Start Claude Code in the project
+
+```bash
+cd /mnt/c/Users/bolua/Downloads/letterboxd/PanelDex
 claude
 ```
 
@@ -71,26 +82,26 @@ Tips:
 - Use `/clear` between unrelated tasks and `/compact` when a session gets long.
 - Run `/init` only if you want Claude to regenerate `CLAUDE.md`. Ours is already written, so skip it.
 
-## 5. Skills and tools worth knowing
+## 6. Skills and tools worth knowing
 
 | What | Why you need it |
 |---|---|
 | **Git** | Saves your history and lets you undo mistakes. |
 | **GitHub CLI (`gh`)** | Creates the repo, opens pull requests, and lets Claude check them. |
 | **Plan mode** (Shift+Tab) | Lets you review Claude's plan before any file changes. |
-| **Live Server / `python3 -m http.server`** | Runs the site locally so you can test login and CRUD. |
-| **Browser DevTools** (F12) | Shows console errors and lets you clear localStorage to test the logged-out state. |
+| **`python3 server.py`** | Runs the site and its SQL database so you can test login and CRUD. |
+| **Browser DevTools** (F12) | Shows console errors and lets you inspect cookies and localStorage. |
 
 Skills and plugins: check what is installed in your Claude app before you start. If a front-end or code-review skill is available, it can help with the CSS and the final review. Ask Claude to use it by name. Don't install anything you don't need.
 
-## 6. Testing the rubric by hand
+## 7. Testing the rubric by hand
 
 1. Open a private/incognito window, then go to `http://localhost:8000/feed.html`. You should be sent to `login.html`. Repeat for `new.html`, `post.html`, and `edit.html`.
 2. Register and log in. Create a post, open it, edit it, and delete it.
 3. Refresh the page after each step. Data should still be there.
 4. Click **Logout** on every page. You should land on `login.html`, and the protected pages should be blocked again.
 
-## 7. Everyday Git loop
+## 8. Everyday Git loop
 
 ```bash
 git status

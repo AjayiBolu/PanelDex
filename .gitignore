@@ -5,3 +5,8 @@ Thumbs.db
 node_modules/
 .env
 *.log
+
+# The database holds accounts. Keep it off GitHub.
+data/
+*.db
+__pycache__/

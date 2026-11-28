@@ -3,8 +3,8 @@ const postId = new URLSearchParams(location.search).get("id");
 const postMessage = document.getElementById("post-message");
 const ownerActions = document.getElementById("owner-actions");
 
-function showPost() {
-  const post = getPost(postId);
+async function showPost() {
+  const post = await getPost(postId);
   if (!post) {
     postMessage.textContent = "This post doesn’t exist. It may have been deleted.";
     return;
@@ -14,15 +14,21 @@ function showPost() {
   document.getElementById("post").replaceChildren(makePost(post, "article"));
   ownerActions.hidden = !isOwner(post);
   document.getElementById("edit-link").href = `edit.html?id=${encodeURIComponent(postId)}`;
-  document.getElementById("delete-button").addEventListener("click", () => {
+
+  const deleteButton = document.getElementById("delete-button");
+  deleteButton.addEventListener("click", async () => {
     if (!confirm(`Delete your post about “${post.title}”? This can’t be undone.`)) return;
+    deleteButton.disabled = true;
     try {
-      deletePost(postId);
+      await deletePost(postId);
       location.replace("feed.html");
     } catch (error) {
       postMessage.textContent = error.message;
+      deleteButton.disabled = false;
     }
   });
 }
 
-if (getCurrentUser()) showPost();
+if (getCurrentUser()) {
+  showPost().catch(error => { postMessage.textContent = error.message; });
+}

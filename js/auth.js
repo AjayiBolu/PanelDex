@@ -1,60 +1,58 @@
-// Accounts, login session and the guard for protected pages.
-// Load this in <head> on every page so logged-in/out links never flash.
-// Class-project login: everything lives in this browser, so it is not real security.
-const USERS_KEY = "panelDexUsers";
-const SESSION_KEY = "currentUser";
+// Sign-in state for every page. Load this in <head>.
+// Accounts and posts live in the server's SQL database (see server.py and schema.sql).
+// The server marks the page with <html data-user="name"> when someone is signed in.
 const PROTECTED_PAGES = /^(feed|new|post|edit)\.html(\?.*)?$/;
+const logoutChannel = "BroadcastChannel" in window ? new BroadcastChannel("panel-dex-auth") : null;
 
-function getUsers() {
-  return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
-}
+// Older versions kept accounts in this browser. They now live in the database.
+localStorage.removeItem("panelDexUsers");
+localStorage.removeItem("currentUser");
 
-function findUser(username) {
-  const name = username.trim().toLowerCase();
-  return getUsers().find(user => user.username.toLowerCase() === name);
-}
-
-// Returns the logged-in username, or null.
+// Returns the signed-in username, or null.
 function getCurrentUser() {
-  const username = localStorage.getItem(SESSION_KEY);
-  return username && findUser(username) ? username : null;
+  return document.documentElement.dataset.user || null;
 }
 
-// Passwords are never saved, only a salted PBKDF2 hash of them.
-async function hashPassword(password, salt) {
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256);
-  return Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function register(username, password) {
-  username = username.trim();
-  if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
-    throw new Error("Usernames need 3–20 letters, numbers or underscores.");
+// Talks to the server's API and returns its JSON answer, or throws a readable error.
+async function callServer(method, path, data) {
+  if (location.protocol === "file:") {
+    throw new Error("Start the site with “python3 server.py”, then open http://localhost:8000");
   }
-  if (password.length < 8) throw new Error("Passwords need at least 8 characters.");
-  if (findUser(username)) throw new Error("That username is taken.");
+  const options = { method, headers: { "Content-Type": "application/json" } };
+  if (data !== undefined) options.body = JSON.stringify(data);
 
-  const salt = crypto.randomUUID();
-  const passwordHash = await hashPassword(password, salt);
-  const users = getUsers();
-  users.push({ username, salt, passwordHash });
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  localStorage.setItem(SESSION_KEY, username);
-}
-
-async function login(username, password) {
-  const user = findUser(username);
-  if (!user || await hashPassword(password, user.salt) !== user.passwordHash) {
-    throw new Error("Wrong username or password.");
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (error) {
+    throw new Error("Can’t reach the Panel Dex server. Is server.py running?");
   }
-  localStorage.setItem(SESSION_KEY, user.username);
+  const answer = await response.json().catch(() => ({}));
+  // Signed out in the meantime (for example the session ran out): go sign in again.
+  if (response.status === 401 && path.startsWith("/api/posts")) {
+    const page = location.pathname.split("/").pop() + location.search;
+    location.replace(`login.html?next=${encodeURIComponent(page)}`);
+  }
+  if (!response.ok) throw new Error(answer.error || "Something went wrong. Please try again.");
+  return answer;
 }
 
-function logout() {
-  localStorage.removeItem(SESSION_KEY);
+function sendToServer(path, data) {
+  return callServer("POST", path, data);
+}
+
+// remember = true keeps you signed in for 30 days, even after closing the browser.
+function register(username, password, remember) {
+  return sendToServer("/api/register", { username, password, remember });
+}
+
+function login(username, password, remember) {
+  return sendToServer("/api/login", { username, password, remember });
+}
+
+async function logout() {
+  await sendToServer("/api/logout", {}).catch(() => {});
+  if (logoutChannel) logoutChannel.postMessage("logout");
   location.replace("login.html");
 }
 
@@ -64,7 +62,8 @@ function getNextPage() {
   return PROTECTED_PAGES.test(next) ? next : "feed.html";
 }
 
-// Call in <head> of every protected page. Hides the page and redirects if logged out.
+// Call in <head> of every protected page. The server already blocks signed-out visitors;
+// this is a backup that hides the page and redirects.
 function requireLogin() {
   if (!getCurrentUser()) {
     document.documentElement.hidden = true;
@@ -72,9 +71,9 @@ function requireLogin() {
     location.replace(`login.html?next=${encodeURIComponent(page)}`);
     return;
   }
-  // Check again if the Back button restores this page, or another tab logs out.
+  // Ask the server again if the Back button restores this page, or another tab logs out.
   window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
-  window.addEventListener("storage", event => { if (event.key === SESSION_KEY) location.reload(); });
+  if (logoutChannel) logoutChannel.addEventListener("message", () => location.reload());
 }
 
 // CSS uses these classes to show .only-in or .only-out elements.

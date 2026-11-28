@@ -808,6 +808,19 @@ article.post-card .post-title {
   width: 100%;
 }
 
+/* Checkbox with its label on one line */
+.form .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.form .check input {
+  width: auto;
+  accent-color: var(--ink);
+}
+
 .form-error {
   min-height: 1.5em;
   margin: 12px 0;
