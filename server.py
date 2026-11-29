@@ -220,7 +220,11 @@ def google_settings():
     try:
         settings = json.loads(GOOGLE_CONFIG.read_text(encoding="utf-8"))
         redirect = settings.get("redirect_uri") or f"http://localhost:{PORT}/auth/google/callback"
-        return settings["client_id"], settings["client_secret"], redirect
+        client_id, client_secret = settings["client_id"].strip(), settings["client_secret"].strip()
+        # Not set up yet if either value is missing or still the placeholder from SETUP.md.
+        if not client_id or not client_secret or "PASTE_" in client_id + client_secret:
+            return None
+        return client_id, client_secret, redirect
     except (OSError, ValueError, KeyError):
         return None
 
