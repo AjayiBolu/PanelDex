@@ -118,3 +118,23 @@ git add .
 git commit -m "Describe the change"
 git push
 ```
+
+## 9. Turn on Google sign-in (optional)
+
+The Google button on the sign-in page needs a Google OAuth client. Each person does this once.
+
+1. Go to https://console.cloud.google.com and create a project (any name).
+2. Open **APIs & Services → OAuth consent screen**. Choose **External**, fill in the app name and your email, and under **Test users** add the Google account you'll sign in with. While the app is in "Testing", only test users can sign in.
+3. Open **APIs & Services → Credentials → Create credentials → OAuth client ID**. Choose **Web application**.
+4. Under **Authorized redirect URIs**, add exactly:
+   `http://localhost:8000/auth/google/callback`
+5. Copy the **Client ID** and **Client secret**. Create the file `data/google-oauth.json` in the PanelDex folder:
+
+```json
+{
+  "client_id": "PASTE_CLIENT_ID_HERE.apps.googleusercontent.com",
+  "client_secret": "PASTE_CLIENT_SECRET_HERE"
+}
+```
+
+6. Restart `server.py`. The Google button now works. Never share this file or commit it. The `data/` folder is git-ignored.

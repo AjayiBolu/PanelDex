@@ -23,6 +23,7 @@ If a change would break any of these, stop and tell me before doing it.
 - **Accounts, sign-in and posts use SQL:** `server.py` (Python standard library only) with a SQLite database at `data/panel-dex.db`. Tables are in `schema.sql`.
   - Passwords are stored only as salted PBKDF2 hashes. Sessions are random tokens in an HttpOnly cookie; the database stores only their SHA-256 hash.
   - "Keep me signed in" sets a 30-day cookie. Without it the session ends when the browser closes (or after 12 hours).
+  - **Google sign-in** (`/auth/google`, `/auth/google/callback`): standard-library OAuth 2.0. Client ID and secret come from `data/google-oauth.json`. Google accounts get a username from the first name, and `password_hash` holds `google-sign-in`, which never matches a password. Users table columns: `email`, `google_sub` (unique). `upgrade_tables()` adds them to older databases.
   - The server blocks protected pages for signed-out visitors and adds `data-user="name"` to `<html>`. `js/auth.js` reads it with `getCurrentUser()`.
   - Always use `?` placeholders in SQL, never build queries by joining strings.
   - The server sends only site files (.html, .css, .js, images). Never serve `data/`, `.py` or `.md` files. `data/` is git-ignored.
@@ -30,11 +31,12 @@ If a change would break any of these, stop and tell me before doing it.
 - Run the site with `python3 server.py` (from Windows: `wsl python3 server.py`; Windows has no Python installed). Opening the HTML files directly, VS Code Live Server (port 5500), or `python3 -m http.server` can't sign in; the login page then shows `SERVER_HELP` from `js/auth.js`.
 - Do not add a third-party library or a different database unless I explicitly approve it.
 
-## Manga and manhwa data: Jikan API
-- Series info comes from `https://api.jikan.moe/v4/` (no key needed, read-only). Call it only through `js/jikan.js`.
-- Use `/manga?type=manga` and `/manga?type=manhwa` with `sfw=true`. Jikan takes one type per request.
-- Limits: 3 requests per second and 60 per minute. Search on submit, not on every keystroke.
-- Jikan can be down. Every page that uses it must still work, using `js/starter-series.js` as backup.
+## Manga and manhwa data: AniList API
+- Series info comes from `https://graphql.anilist.co` (GraphQL, no key needed, read-only, CORS allowed). Call it only through `js/anilist.js`.
+- Manga = `countryOfOrigin: JP`, manhwa = `countryOfOrigin: KR`. Both use `type: MANGA`.
+- Limit: about 90 requests a minute. Search on submit, not on every keystroke.
+- AniList can be down. Every page that uses it must still work, using `js/starter-series.js` as backup.
+- Jikan (MyAnimeList) was dropped: its search was unreliable from the browser.
 - Show API text with `textContent`, never `innerHTML`.
 
 ## Design: a comic book you flip through
@@ -51,7 +53,7 @@ panel-dex/
 ├── index.html      Public landing page; links to login or feed
 ├── login.html      Login + register form (public)
 ├── feed.html       List of all posts (PROTECTED)
-├── series.html     Browse/search manga and manhwa from Jikan (public catalogue, no user posts)
+├── series.html     Browse/search manga and manhwa from AniList (public catalogue, no user posts)
 ├── new.html        Create a post (PROTECTED)
 ├── post.html       Read one post, with Edit and Delete buttons (PROTECTED) — uses ?id=
 ├── edit.html       Update one post (PROTECTED) — uses ?id=
@@ -59,8 +61,9 @@ panel-dex/
 ├── js/auth.js      Sign-in state, calls to the account API, and the page guard
 ├── js/login.js     Sign-in and register forms
 ├── js/store.js     CRUD calls to the posts API (returns promises)
-├── js/jikan.js     All Jikan API calls
-├── js/starter-series.js  Backup list for when Jikan is down
+├── js/anilist.js   All AniList API calls
+├── js/jikan.js     Old Jikan calls, no longer used (delete once approved)
+├── js/starter-series.js  Backup list for when AniList is down
 ├── js/series.js    Series page logic
 ├── js/home.js      Landing page covers
 ├── js/post-card.js Displays one post (feed and post pages)
@@ -73,7 +76,7 @@ panel-dex/
 ├── js/edit.js      Update form logic
 ├── server.py       Web server + JSON API for accounts and posts (list at the top of the file)
 ├── schema.sql      SQL tables: users, sessions, posts
-├── data/           The SQLite database (git-ignored)
+├── data/           The SQLite database and data/google-oauth.json (git-ignored, never served)
 └── CLAUDE.md       This file
 ```
 Every page loads `js/auth.js` in `<head>`. Every protected page also calls `requireLogin()` right after it, before rendering anything. Use the classes `only-in` and `only-out` for links that depend on login.

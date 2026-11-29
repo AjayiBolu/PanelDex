@@ -33,4 +33,4 @@ function showCovers(list) {
 showCovers(STARTER_SERIES); // shown right away, then replaced by live data
 fetchSeries("", "", 6)
   .then(list => { if (list.length) showCovers(list); })
-  .catch(error => console.warn("Jikan request failed:", error.message));
+  .catch(error => console.warn("AniList request failed:", error.message));

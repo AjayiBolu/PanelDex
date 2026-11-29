@@ -78,7 +78,7 @@ function loadSeries() {
     })
     .catch(error => {
       if (request !== latestRequest) return;
-      console.warn("Jikan request failed:", error.message);
+      console.warn("AniList request failed:", error.message);
       const backup = findStarterSeries(type, search);
       showSeries(backup);
       statusText.textContent = backup.length

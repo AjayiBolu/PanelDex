@@ -1,4 +1,4 @@
-// Backup list, shown only when Jikan can't be reached.
+// Backup list, shown only when AniList can't be reached.
 const STARTER_SERIES = [
   [2, "Berserk", "Manga", "1/157897"],
   [121496, "Solo Leveling", "Manhwa", "3/222295"],

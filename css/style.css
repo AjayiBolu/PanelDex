@@ -360,6 +360,16 @@ img {
   background: var(--yellow);
 }
 
+/* Google's button: white with the same thick ink border as the other buttons. */
+.btn-google {
+  display: block;
+  text-align: center;
+}
+
+.google-sign-in {
+  margin-bottom: 1.5rem;
+}
+
 .btn-danger {
   background: var(--red);
   color: var(--white);

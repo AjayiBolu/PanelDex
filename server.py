@@ -6,8 +6,11 @@ Run it from this folder, then open http://localhost:8000
 Uses only Python's standard library, so there is nothing to install.
 Accounts, sign-in sessions and posts live in data/panel-dex.db (tables in schema.sql).
 
+Google sign-in needs data/google-oauth.json (see SETUP.md). Without it the button says so.
+
 API (all JSON):
     POST   /api/register  /api/login  /api/logout
+    GET    /auth/google  /auth/google/callback   (Google sign-in, redirects)
     GET    /api/me
     GET    /api/posts            every post, newest first        (signed in)
     GET    /api/posts/<id>       one post                        (signed in)
@@ -24,15 +27,24 @@ import os
 import re
 import secrets
 import sqlite3
+import base64
 import sys
+import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from http import cookies
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get("PANEL_DEX_DB", ROOT / "data" / "panel-dex.db"))
+GOOGLE_CONFIG = ROOT / "data" / "google-oauth.json"  # {"client_id": "...", "client_secret": "..."}
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_ISSUERS = ("https://accounts.google.com", "accounts.google.com")
+OAUTH_STATE_COOKIE = "panel_dex_oauth_state"  # checks that the Google reply belongs to our request
+NO_PASSWORD = "google-sign-in"  # stored for Google accounts; never matches a password
 PORT = int(os.environ.get("PORT", "8000"))
 
 COOKIE_NAME = "panel_dex_session"
@@ -68,6 +80,18 @@ def create_tables():
     DATABASE.parent.mkdir(parents=True, exist_ok=True)
     with connect() as database:
         database.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+        upgrade_tables(database)
+
+
+# Adds the columns for Google sign-in to a database created before they existed.
+# (CREATE TABLE IF NOT EXISTS never changes an existing table, so this does it.)
+def upgrade_tables(database):
+    columns = {row["name"] for row in database.execute("PRAGMA table_info(users)")}
+    if "email" not in columns:
+        database.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+    if "google_sub" not in columns:
+        database.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+    database.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_by_google_sub ON users(google_sub)")
 
 
 def iso_now():
@@ -133,6 +157,8 @@ def hash_password(password, salt=None):
 
 
 def password_matches(password, stored):
+    if not stored.startswith("pbkdf2_sha256$"):  # Google accounts have no password
+        return False
     _, iterations, salt, expected = stored.split("$")
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), int(iterations))
     return hmac.compare_digest(digest.hex(), expected)
@@ -165,6 +191,55 @@ def session_cookie(token, remember):
 
 def clear_cookie():
     return f"{COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+
+
+# ---------- Google sign-in ----------
+
+# Returns (client_id, client_secret, redirect_uri), or None if data/google-oauth.json is missing.
+def google_settings():
+    try:
+        settings = json.loads(GOOGLE_CONFIG.read_text(encoding="utf-8"))
+        redirect = settings.get("redirect_uri") or f"http://localhost:{PORT}/auth/google/callback"
+        return settings["client_id"], settings["client_secret"], redirect
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+# An ID token is three base64 parts joined by dots; the middle part holds the user's details.
+def id_token_claims(token):
+    payload = token.split(".")[1]
+    payload += "=" * (-len(payload) % 4)
+    return json.loads(base64.urlsafe_b64decode(payload))
+
+
+# Trades the code from Google for the signed-in person's details.
+# The token comes straight from Google over HTTPS, so checking its issuer, audience and expiry is enough.
+def google_profile(settings, code):
+    client_id, client_secret, redirect = settings
+    body = urlencode({"code": code, "client_id": client_id, "client_secret": client_secret,
+                      "redirect_uri": redirect, "grant_type": "authorization_code"}).encode()
+    request = urllib.request.Request(GOOGLE_TOKEN_URL, data=body,
+                                     headers={"Content-Type": "application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(request, timeout=10) as reply:
+        tokens = json.loads(reply.read())
+    claims = id_token_claims(tokens["id_token"])
+    if claims.get("iss") not in GOOGLE_ISSUERS or claims.get("aud") != client_id:
+        raise ValueError("Google sent a token for another app.")
+    if claims.get("exp", 0) < time.time() or not claims.get("sub"):
+        raise ValueError("Google sent an old or incomplete token.")
+    return claims
+
+
+# Makes a username from the person's first name (or the start of their email), e.g. "Ana" or "ana_42".
+def free_username(database, claims):
+    name_source = claims.get("given_name") or claims.get("email", "").split("@")[0]
+    base = re.sub(r"[^A-Za-z0-9_]", "", name_source)[:16]
+    if len(base) < 3:
+        base = "reader"
+    name = base
+    while database.execute("SELECT 1 FROM users WHERE username = ?", (name,)).fetchone():
+        name = f"{base}_{secrets.randbelow(10000)}"
+    return name
 
 
 # ---------- Web server ----------
@@ -220,6 +295,10 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
 
         if page == "/api/me":
             return self.send_json(200, {"username": self.current_user()})
+        if page == "/auth/google":
+            return self.google_start()
+        if page == "/auth/google/callback":
+            return self.google_finish(url.query)
         if POST_URL.fullmatch(page):
             return self.read_posts(POST_URL.fullmatch(page).group(1))
 
@@ -255,6 +334,58 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")  # the Back button can't show a page after logout
         self.end_headers()
         self.wfile.write(body)
+
+    # Step 1: send the person to Google, with a random state value saved in a short-lived cookie.
+    def google_start(self):
+        settings = google_settings()
+        if not settings:
+            return self.redirect("/login.html?google=off")
+        state = secrets.token_urlsafe(24)
+        query = urlencode({"client_id": settings[0], "redirect_uri": settings[2], "response_type": "code",
+                           "scope": "openid email profile", "state": state, "prompt": "select_account"})
+        self.send_response(302)
+        self.send_header("Location", f"{GOOGLE_AUTH_URL}?{query}")
+        self.send_header("Set-Cookie", f"{OAUTH_STATE_COOKIE}={state}; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=600")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+    # Step 2: Google sends the person back here with a code. Check the state, sign in or create the account.
+    def google_finish(self, query):
+        settings = google_settings()
+        if not settings:
+            return self.redirect("/login.html?google=off")
+        reply = dict(parse_qsl(query))
+        jar = cookies.SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except cookies.CookieError:
+            pass
+        saved_state = jar[OAUTH_STATE_COOKIE].value if OAUTH_STATE_COOKIE in jar else ""
+        if not saved_state or not hmac.compare_digest(saved_state, reply.get("state", "")) or "code" not in reply:
+            return self.redirect("/login.html?google=failed")
+        try:
+            claims = google_profile(settings, reply["code"])
+        except (OSError, ValueError, KeyError):
+            return self.redirect("/login.html?google=failed")
+
+        with connect() as database:
+            user = database.execute("SELECT id FROM users WHERE google_sub = ?", (claims["sub"],)).fetchone()
+            if user:
+                user_id = user["id"]
+            else:
+                cursor = database.execute(
+                    "INSERT INTO users (username, password_hash, email, google_sub) VALUES (?, ?, ?, ?)",
+                    (free_username(database, claims), NO_PASSWORD, claims.get("email", ""), claims["sub"]),
+                )
+                user_id = cursor.lastrowid
+            token = start_session(database, user_id, remember=True)
+
+        self.send_response(302)
+        self.send_header("Location", "/feed.html")
+        self.send_header("Set-Cookie", session_cookie(token, remember=True))
+        self.send_header("Set-Cookie", f"{OAUTH_STATE_COOKIE}=; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=0")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
 
     # ----- Writing: accounts and posts -----
 

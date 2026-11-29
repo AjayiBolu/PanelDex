@@ -36,6 +36,14 @@ if (getCurrentUser()) {
   window.addEventListener("hashchange", showRightForm);
   showRightForm();
 
+  // server.py sends people back here with ?google=off or ?google=failed after Google sign-in.
+  const googleResult = new URLSearchParams(location.search).get("google");
+  if (googleResult) {
+    document.getElementById("google-error").textContent = googleResult === "off"
+      ? "Google sign-in isn’t set up yet. The site owner needs to add data/google-oauth.json."
+      : "Google sign-in didn’t work. Please try again.";
+  }
+
   // Warn straight away if the site isn't running on server.py, instead of after typing.
   serverIsRunning().then(running => {
     if (running) return;
