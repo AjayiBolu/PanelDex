@@ -40,3 +40,16 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 
 CREATE INDEX IF NOT EXISTS posts_newest_first ON posts(created_at DESC);
+
+-- One row per "like" on a review. A person can like a review once, and not their own.
+-- The series page ranks reviews by how many likes they have.
+CREATE TABLE IF NOT EXISTS likes (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, post_id)
+);
+
+CREATE INDEX IF NOT EXISTS likes_by_post ON likes(post_id);
+-- posts.series_id (the AniList id of the series) is added by upgrade_tables() in server.py,
+-- so databases made before it existed get it too.

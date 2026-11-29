@@ -856,6 +856,244 @@ article.post-card .post-title {
   min-height: 440px;
 }
 
+/* ---------- Signed in: full-width pages that scroll ----------
+   The comic-book box (border, page edges, cover wall, page turns) is for visitors.
+   Signed-in readers get the whole window. js/book.js and js/background.js do the rest. */
+html.logged-in body {
+  background: var(--paper);
+}
+
+html.logged-in .book {
+  max-width: none;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  background: var(--paper);
+}
+
+html.logged-in .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-left: max(20px, calc((100% - 1200px) / 2));
+  padding-right: max(20px, calc((100% - 1200px) / 2));
+}
+
+html.logged-in .page {
+  max-width: 1200px;
+  min-height: 70vh;
+  margin: 0 auto;
+  padding: 32px 20px 56px;
+  background: none; /* no spine shadow */
+}
+
+html.logged-in .series-grid {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+
+/* Rows of the feed keep the comic layout: every 1st and 4th panel runs wide */
+html.logged-in .feed-panels .post-card:nth-child(4n + 1),
+html.logged-in .feed-panels .post-card:nth-child(4n) {
+  grid-column: 1 / -1;
+}
+
+.scroll-pages > * + * {
+  margin-top: 18px;
+}
+
+.load-more {
+  margin-top: 28px;
+  text-align: center;
+}
+
+/* ---------- Signed-in home ---------- */
+.welcome {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+.welcome-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.row-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 40px 0 14px;
+  padding-bottom: 6px;
+  border-bottom: var(--line);
+}
+
+.section-heading {
+  font-family: var(--font-title);
+  font-size: 1.7rem;
+  font-weight: 400;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* A row of covers that scrolls sideways */
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 150px;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 4px 4px 16px;
+  scroll-snap-type: x proximity;
+}
+
+.shelf li {
+  scroll-snap-align: start;
+}
+
+.shelf-item {
+  display: block;
+  text-decoration: none;
+}
+
+.shelf-item .series-cover {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.shelf-item:hover .series-cover,
+.shelf-item:focus-visible .series-cover {
+  box-shadow: var(--drop);
+  transform: translate(-2px, -2px);
+}
+
+.shelf-item .series-title,
+.shelf-item .series-details {
+  display: block;
+}
+
+/* Long titles stop at two lines, so every shelf is the same height */
+.shelf-item .series-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.review-list {
+  display: grid;
+  gap: 18px;
+}
+
+/* ---------- Series page ---------- */
+.series-hero {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+
+.series-hero-cover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border: var(--line);
+  box-shadow: var(--drop);
+  object-fit: cover;
+  background: var(--dots), var(--cyan); /* shows until the cover loads */
+}
+
+.series-hero .title {
+  margin: 10px 0 12px;
+}
+
+.series-stats {
+  margin-top: 10px;
+  font-weight: 700;
+}
+
+.series-description {
+  max-width: 70ch;
+  margin-top: 14px;
+  white-space: pre-line;
+}
+
+/* Folded to 6 lines until "Read more" is pressed */
+.series-description.folded {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+
+.text-button {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.series-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.tabs .btn {
+  padding: 4px 12px;
+  font-size: 0.9rem;
+}
+
+.tabs .btn[aria-pressed="true"] {
+  background: var(--yellow);
+}
+
+/* ---------- Likes ---------- */
+.post-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.post-footer .series-details {
+  margin: 0;
+}
+
+.like-button {
+  padding: 2px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.like-button[aria-pressed="true"] {
+  background: var(--red);
+  color: var(--white);
+}
+
+.like-button:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
 /* ---------- Footer ---------- */
 .site-footer {
   padding: 14px 20px;
@@ -893,6 +1131,18 @@ article.post-card .post-title {
 
 /* ---------- Responsive ---------- */
 @media (max-width: 800px) {
+  html.logged-in .page {
+    padding: 24px 16px 40px;
+  }
+
+  .series-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .series-hero-cover {
+    width: 180px;
+  }
+
   .book {
     margin: 10px 18px 60px 8px; /* leaves room for the page edges */
   }

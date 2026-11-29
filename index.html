@@ -38,7 +38,55 @@
     </header>
 
     <main class="page">
-      <div id="home-book">
+      <!-- Signed in: a home page you scroll through (js/home.js fills it) -->
+      <div class="only-in" id="dashboard">
+        <section class="welcome" aria-labelledby="welcome-heading">
+          <div>
+            <h1 class="title" id="welcome-heading">Welcome back, <span data-username></span></h1>
+            <p class="bubble">What are you reading today?</p>
+          </div>
+          <p class="welcome-actions">
+            <a href="new.html" class="btn btn-primary">Log a series</a>
+            <a href="series.html" class="btn">Browse series</a>
+          </p>
+        </section>
+
+        <section aria-labelledby="trending-manga-heading">
+          <div class="row-head">
+            <h2 class="section-heading" id="trending-manga-heading">Trending manga</h2>
+            <a href="series.html?type=manga" class="text-link">See all</a>
+          </div>
+          <ul class="shelf" id="trending-manga"></ul>
+        </section>
+
+        <section aria-labelledby="trending-manhwa-heading">
+          <div class="row-head">
+            <h2 class="section-heading" id="trending-manhwa-heading">Trending manhwa</h2>
+            <a href="series.html?type=manhwa" class="text-link">See all</a>
+          </div>
+          <ul class="shelf" id="trending-manhwa"></ul>
+        </section>
+
+        <section aria-labelledby="just-logged-heading">
+          <div class="row-head">
+            <h2 class="section-heading" id="just-logged-heading">Just logged</h2>
+            <a href="feed.html" class="text-link">All reviews</a>
+          </div>
+          <p class="caption" id="just-logged-status"></p>
+          <ul class="shelf" id="just-logged"></ul>
+        </section>
+
+        <section aria-labelledby="top-reviews-heading">
+          <div class="row-head">
+            <h2 class="section-heading" id="top-reviews-heading">Most-liked reviews</h2>
+          </div>
+          <p class="caption" id="top-reviews-status"></p>
+          <ul class="review-list" id="top-reviews"></ul>
+        </section>
+      </div>
+
+      <!-- Signed out: the flip-through comic book -->
+      <div id="home-book" class="only-out">
         <!-- Page 1: front cover -->
         <section class="front-cover" aria-label="Cover">
           <p class="issue"><span>No. 1</span><span>2026</span><span>Free!</span></p>
@@ -109,6 +157,8 @@
 
   <script src="js/anilist.js"></script>
   <script src="js/starter-series.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/post-card.js"></script>
   <script src="js/home.js"></script>
 </body>
 </html>

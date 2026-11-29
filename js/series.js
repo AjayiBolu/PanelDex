@@ -5,7 +5,11 @@ const typeSelect = document.getElementById("series-type");
 const statusText = document.getElementById("series-status");
 const book = makeBook(document.getElementById("series-book"));
 
+const moreButton = document.getElementById("series-more");
+const PER_PAGE = 24;
 let latestRequest = 0; // lets us ignore a slow, outdated response
+let shown = [];        // every series on screen so far
+let page = 1;
 
 // textContent (not innerHTML) is used so API text can never run as code.
 function makeCard(series) {
@@ -13,9 +17,7 @@ function makeCard(series) {
   card.className = "series-card";
 
   const link = document.createElement("a");
-  link.href = series.url;
-  link.target = "_blank";
-  link.rel = "noopener";
+  link.href = seriesPageUrl(series); // our own page with everyone's reviews
 
   const cover = document.createElement("img");
   cover.className = "series-cover";
@@ -49,7 +51,8 @@ function makeCard(series) {
     type: series.type,
     author: series.author,
     genre: series.genre,
-    coverUrl: series.coverUrl
+    coverUrl: series.coverUrl,
+    seriesId: series.id || ""
   });
 
   card.append(link, details, extra, logLink);
@@ -57,6 +60,7 @@ function makeCard(series) {
 }
 
 function showSeries(list) {
+  shown = list;
   book.setLeaves(makeLeaves(list.map(makeCard), 8, "series-grid"));
 }
 
@@ -66,12 +70,15 @@ function loadSeries() {
   const search = searchInput.value.trim();
 
   statusText.textContent = "Loading…";
+  moreButton.hidden = true;
+  page = 1;
   book.setLeaves([]);
 
-  fetchSeries(type, search, 24)
+  fetchSeries(type, search, PER_PAGE)
     .then(list => {
       if (request !== latestRequest) return;
       showSeries(list);
+      moreButton.hidden = list.length < PER_PAGE;
       statusText.textContent = list.length
         ? (search ? `Results for “${search}”` : "Most popular")
         : "No manga or manhwa found. Try another title.";
@@ -87,6 +94,24 @@ function loadSeries() {
     });
 }
 
+// Adds the next page of results under the ones already shown.
+function loadMore() {
+  const request = latestRequest;
+  moreButton.disabled = true;
+  fetchSeries(typeSelect.value, searchInput.value.trim(), PER_PAGE, { page: page + 1 })
+    .then(list => {
+      if (request !== latestRequest) return;
+      page++;
+      const known = new Set(shown.map(series => series.id));
+      showSeries(shown.concat(list.filter(series => !known.has(series.id))));
+      moreButton.hidden = list.length < PER_PAGE;
+    })
+    .catch(error => { statusText.textContent = "Couldn’t load more right now. Try again in a moment."; })
+    .finally(() => { moreButton.disabled = false; });
+}
+
+moreButton.addEventListener("click", loadMore);
+
 form.addEventListener("submit", event => {
   event.preventDefault();
   loadSeries();
@@ -94,5 +119,8 @@ form.addEventListener("submit", event => {
 typeSelect.addEventListener("change", loadSeries);
 
 // The header search box sends people here as series.html?q=...
-searchInput.value = new URLSearchParams(location.search).get("q") || "";
+// "See all" links from the home page use series.html?type=manga or ?type=manhwa.
+const startParams = new URLSearchParams(location.search);
+searchInput.value = startParams.get("q") || "";
+if (["manga", "manhwa"].includes(startParams.get("type"))) typeSelect.value = startParams.get("type");
 loadSeries();

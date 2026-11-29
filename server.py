@@ -12,11 +12,17 @@ API (all JSON):
     POST   /api/register  /api/login  /api/logout
     GET    /auth/google  /auth/google/callback   (Google sign-in, redirects)
     GET    /api/me
-    GET    /api/posts            every post, newest first        (signed in)
+    GET    /api/posts            posts, newest first             (signed in)
+           ?series=<id>&title=<t>   only reviews of one series (AniList id; title for posts without one)
+           ?sort=popular            most liked first
+           ?reviews=1               leave out "Plan to read" logs without a review
+           ?limit=<n>               at most n posts
     GET    /api/posts/<id>       one post                        (signed in)
     POST   /api/posts            create a post                   (signed in)
     PUT    /api/posts/<id>       update your own post            (signed in, owner)
     DELETE /api/posts/<id>       delete your own post            (signed in, owner)
+    POST   /api/posts/<id>/like  like someone else's review      (signed in)
+    DELETE /api/posts/<id>/like  take your like back             (signed in)
 """
 
 import hashlib
@@ -53,18 +59,21 @@ SHORT_SESSION_HOURS = 12  # otherwise the session ends when the browser closes, 
 HASH_ITERATIONS = 600_000
 
 # Pages that need a signed-in user. Visitors are sent to the login page first.
-PROTECTED_PAGES = {"/feed.html", "/new.html", "/post.html", "/edit.html"}
+PROTECTED_PAGES = {"/feed.html", "/new.html", "/post.html", "/edit.html", "/series-detail.html"}
 # Only these kinds of files are sent to the browser, so the database and code stay private.
 PUBLIC_FILES = {".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".webp"}
 USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_]{3,20}")
 POST_URL = re.compile(r"/api/posts(?:/(\d{1,18}))?")
+LIKE_URL = re.compile(r"/api/posts/(\d{1,18})/like")
 POST_TYPES = ("Manga", "Manhwa")
 POST_STATUSES = ("Reading", "Completed", "Plan to read")
 
 # Turns a posts row (joined with users) into the JSON the pages use.
 POST_COLUMNS = """posts.id, users.username AS owner, posts.title, posts.type, posts.author,
     posts.genre, posts.cover_url, posts.status, posts.rating, posts.review,
-    posts.created_at, posts.updated_at"""
+    posts.created_at, posts.updated_at, posts.series_id,
+    (SELECT COUNT(*) FROM likes WHERE likes.post_id = posts.id) AS likes,
+    EXISTS (SELECT 1 FROM likes WHERE likes.post_id = posts.id AND likes.user_id = :me) AS liked_by_me"""
 
 
 # ---------- Database ----------
@@ -92,6 +101,11 @@ def upgrade_tables(database):
     if "google_sub" not in columns:
         database.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
     database.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_by_google_sub ON users(google_sub)")
+    # Which series a post is about (AniList id), so a series page can show all its reviews.
+    post_columns = {row["name"] for row in database.execute("PRAGMA table_info(posts)")}
+    if "series_id" not in post_columns:
+        database.execute("ALTER TABLE posts ADD COLUMN series_id INTEGER")
+    database.execute("CREATE INDEX IF NOT EXISTS posts_by_series ON posts(series_id)")
 
 
 def iso_now():
@@ -104,6 +118,7 @@ def post_json(row):
         "author": row["author"], "genre": row["genre"], "coverUrl": row["cover_url"],
         "status": row["status"], "rating": row["rating"], "review": row["review"],
         "createdAt": row["created_at"], "updatedAt": row["updated_at"],
+        "seriesId": row["series_id"], "likes": row["likes"], "likedByMe": bool(row["liked_by_me"]),
     }
 
 
@@ -113,8 +128,13 @@ def check_post(data):
     post = {
         "title": text("title"), "type": text("type"), "author": text("author"), "genre": text("genre"),
         "cover_url": text("coverUrl"), "status": text("status"), "review": text("review"),
-        "rating": None,
+        "rating": None, "series_id": None,
     }
+    if str(data.get("seriesId") or "").strip():
+        try:
+            post["series_id"] = int(str(data.get("seriesId")))
+        except ValueError:
+            return None, "That series link is broken. Open the series again and press Log this."
     if str(data.get("rating") or "").strip():
         try:
             post["rating"] = int(str(data.get("rating")))
@@ -300,7 +320,7 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
         if page == "/auth/google/callback":
             return self.google_finish(url.query)
         if POST_URL.fullmatch(page):
-            return self.read_posts(POST_URL.fullmatch(page).group(1))
+            return self.read_posts(POST_URL.fullmatch(page).group(1), dict(parse_qsl(url.query)))
 
         if Path(page).suffix.lower() not in PUBLIC_FILES or page.startswith("/data/"):
             return self.send_error(404)
@@ -381,7 +401,7 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
             token = start_session(database, user_id, remember=True)
 
         self.send_response(302)
-        self.send_header("Location", "/feed.html")
+        self.send_header("Location", "/index.html")  # the signed-in home page
         self.send_header("Set-Cookie", session_cookie(token, remember=True))
         self.send_header("Set-Cookie", f"{OAUTH_STATE_COOKIE}=; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=0")
         self.send_header("Cache-Control", "no-store")
@@ -391,6 +411,9 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if LIKE_URL.fullmatch(path):
+            post_id = int(LIKE_URL.fullmatch(path).group(1))
+            return self.handle_write(lambda data: self.set_like(post_id, True))
         routes = {"/api/register": self.register, "/api/login": self.login,
                   "/api/logout": self.logout, "/api/posts": self.create_post}
         if path not in routes:
@@ -404,6 +427,9 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
         self.handle_write(lambda data: self.update_post(int(match.group(1)), data))
 
     def do_DELETE(self):
+        like = LIKE_URL.fullmatch(urlsplit(self.path).path)
+        if like:
+            return self.handle_write(lambda data: self.set_like(int(like.group(1)), False))
         match = POST_URL.fullmatch(urlsplit(self.path).path)
         if not match or not match.group(1):
             return self.send_error(404)
@@ -479,10 +505,11 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
             self.send_json(401, {"error": "Please sign in again."})
         return user
 
-    def find_post(self, database, post_id):
+    # me = the signed-in user's id, so the answer can say whether they liked it.
+    def find_post(self, database, post_id, me=0):
         return database.execute(
-            f"SELECT {POST_COLUMNS}, posts.user_id FROM posts JOIN users ON users.id = posts.user_id WHERE posts.id = ?",
-            (post_id,),
+            f"SELECT {POST_COLUMNS}, posts.user_id FROM posts JOIN users ON users.id = posts.user_id WHERE posts.id = :id",
+            {"id": post_id, "me": me},
         ).fetchone()
 
     # Finds a post the signed-in user may change. Sends the error itself and returns None if not.
@@ -496,20 +523,54 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
             return row
         return None
 
-    def read_posts(self, post_id):
-        if not self.need_user():
+    def read_posts(self, post_id, options):
+        user = self.need_user()
+        if not user:
             return
         with connect() as database:
             if post_id:
-                row = self.find_post(database, int(post_id))
+                row = self.find_post(database, int(post_id), user["id"])
                 if not row:
                     return self.send_json(404, {"error": "This post doesn’t exist. It may have been deleted."})
                 return self.send_json(200, post_json(row))
+
+            # Each filter adds a fixed piece of SQL; the values always go in as :named parameters.
+            filters, values = [], {"me": user["id"]}
+            if options.get("series", "").isdigit():
+                values["series"] = int(options["series"])
+                values["title"] = options.get("title", "")
+                filters.append("(posts.series_id = :series OR "
+                               "(posts.series_id IS NULL AND posts.title = :title COLLATE NOCASE))")
+            if options.get("reviews") == "1":
+                filters.append("posts.review != ''")
+            where = ("WHERE " + " AND ".join(filters)) if filters else ""
+            order = ("likes DESC, posts.created_at DESC" if options.get("sort") == "popular"
+                     else "posts.created_at DESC, posts.id DESC")
+            limit = int(options["limit"]) if options.get("limit", "").isdigit() else -1  # -1 = no limit
+            values["limit"] = min(limit, 500) if limit >= 0 else -1
             rows = database.execute(
                 f"SELECT {POST_COLUMNS} FROM posts JOIN users ON users.id = posts.user_id "
-                "ORDER BY posts.created_at DESC, posts.id DESC"
+                f"{where} ORDER BY {order}, posts.id DESC LIMIT :limit",
+                values,
             ).fetchall()
         self.send_json(200, [post_json(row) for row in rows])
+
+    def set_like(self, post_id, liked):
+        user = self.need_user()
+        if not user:
+            return
+        with connect() as database:
+            row = self.find_post(database, post_id, user["id"])
+            if not row:
+                return self.send_json(404, {"error": "This post doesn’t exist. It may have been deleted."})
+            if row["user_id"] == user["id"]:
+                return self.send_json(400, {"error": "You can’t like your own review."})
+            if liked:
+                database.execute("INSERT OR IGNORE INTO likes (user_id, post_id) VALUES (?, ?)", (user["id"], post_id))
+            else:
+                database.execute("DELETE FROM likes WHERE user_id = ? AND post_id = ?", (user["id"], post_id))
+            row = self.find_post(database, post_id, user["id"])
+        self.send_json(200, post_json(row))
 
     def create_post(self, data):
         user = self.need_user()
@@ -521,12 +582,13 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
         moment = iso_now()
         with connect() as database:
             cursor = database.execute(
-                """INSERT INTO posts (user_id, title, type, author, genre, cover_url, status, rating, review, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO posts (user_id, title, type, author, genre, cover_url, status, rating, review,
+                                     series_id, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (user["id"], post["title"], post["type"], post["author"], post["genre"], post["cover_url"],
-                 post["status"], post["rating"], post["review"], moment, moment),
+                 post["status"], post["rating"], post["review"], post["series_id"], moment, moment),
             )
-            row = self.find_post(database, cursor.lastrowid)
+            row = self.find_post(database, cursor.lastrowid, user["id"])
         self.send_json(201, post_json(row))
 
     def update_post(self, post_id, data):
@@ -541,12 +603,12 @@ class PanelDexHandler(SimpleHTTPRequestHandler):
                 return
             database.execute(
                 """UPDATE posts SET title = ?, type = ?, author = ?, genre = ?, cover_url = ?,
-                   status = ?, rating = ?, review = ?, updated_at = ?
+                   status = ?, rating = ?, review = ?, series_id = COALESCE(?, series_id), updated_at = ?
                    WHERE id = ? AND user_id = ?""",
                 (post["title"], post["type"], post["author"], post["genre"], post["cover_url"],
-                 post["status"], post["rating"], post["review"], iso_now(), post_id, user["id"]),
+                 post["status"], post["rating"], post["review"], post["series_id"], iso_now(), post_id, user["id"]),
             )
-            row = self.find_post(database, post_id)
+            row = self.find_post(database, post_id, user["id"])
         self.send_json(200, post_json(row))
 
     def delete_post(self, post_id):

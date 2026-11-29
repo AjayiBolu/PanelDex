@@ -2,9 +2,19 @@
 // Every function returns a promise, so use .then() or await.
 // The server checks the values and who owns each post; these just pass the answers along.
 
-// Every post, newest first.
-function getPosts() {
-  return callServer("GET", "/api/posts");
+// Posts, newest first. options can narrow it down (all optional):
+//   { series: anilistId, title: "Berserk" }  only posts about one series
+//   { sort: "popular" }                      most liked first
+//   { reviews: 1 }                           only posts with a written review
+//   { limit: 12 }                            at most 12
+function getPosts(options = {}) {
+  const query = new URLSearchParams(options).toString();
+  return callServer("GET", "/api/posts" + (query ? `?${query}` : ""));
+}
+
+// Like (liked = true) or un-like a review. Returns the post with its new like count.
+function likePost(id, liked) {
+  return callServer(liked ? "POST" : "DELETE", `/api/posts/${encodeURIComponent(id)}/like`, {});
 }
 
 // One post, or null if it doesn't exist.

@@ -1,7 +1,8 @@
 // Sign-in state for every page. Load this in <head>.
 // Accounts and posts live in the server's SQL database (see server.py and schema.sql).
 // The server marks the page with <html data-user="name"> when someone is signed in.
-const PROTECTED_PAGES = /^(feed|new|post|edit)\.html(\?.*)?$/;
+// Pages we may send someone to after they sign in.
+const SAFE_NEXT_PAGES = /^(index|series|series-detail|feed|new|post|edit)\.html(\?.*)?$/;
 const logoutChannel = "BroadcastChannel" in window ? new BroadcastChannel("panel-dex-auth") : null;
 
 // Older versions kept accounts in this browser. They now live in the database.
@@ -77,7 +78,7 @@ async function logout() {
 // Where to go after login. Only our own protected pages are allowed.
 function getNextPage() {
   const next = new URLSearchParams(location.search).get("next") || "";
-  return PROTECTED_PAGES.test(next) ? next : "feed.html";
+  return SAFE_NEXT_PAGES.test(next) ? next : "index.html"; // the signed-in home page
 }
 
 // Call in <head> of every protected page. The server already blocks signed-out visitors;

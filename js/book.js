@@ -1,11 +1,16 @@
-// Page turning. Load in <head> so the pagereveal listener is ready in time.
-const CHAPTERS = ["index.html", "login.html", "series.html", "feed.html", "post.html", "new.html", "edit.html"];
+// Page turning. Load in <head> after js/auth.js so the pagereveal listener is ready in time.
+// The comic book is the signed-out experience. Signed-in readers get a normal full-width site
+// that scrolls: no page turns between or inside pages.
+const CHAPTERS = ["index.html", "login.html", "series.html", "series-detail.html", "feed.html", "post.html", "new.html", "edit.html"];
+const SCROLL_MODE = Boolean(getCurrentUser());
 
 // Moving between HTML pages: CSS view transitions turn the page (see style.css).
 // This only tells CSS when we are going backwards in the book.
 window.addEventListener("pagereveal", event => {
   const from = window.navigation && navigation.activation && navigation.activation.from;
-  if (!event.viewTransition || !from || !from.url) return;
+  if (!event.viewTransition) return;
+  if (SCROLL_MODE) return event.viewTransition.skipTransition();
+  if (!from || !from.url) return;
   const chapter = url => CHAPTERS.indexOf(new URL(url).pathname.split("/").pop() || "index.html");
   if (chapter(location.href) < chapter(from.url)) event.viewTransition.types.add("back");
 });
@@ -37,13 +42,14 @@ function makeBook(holder) {
   controls.append(back, status, next);
 
   function updateControls() {
-    controls.hidden = leaves.length < 2;
+    controls.hidden = SCROLL_MODE || leaves.length < 2;
     back.disabled = current === 0;
     next.disabled = current === leaves.length - 1;
     status.textContent = `Page ${current + 1} of ${leaves.length}`;
   }
 
   function goTo(index) {
+    if (SCROLL_MODE) return;
     if (index < 0 || index >= leaves.length || index === current) return;
     if (finishTurn) finishTurn(); // someone is flipping fast
 
@@ -85,7 +91,7 @@ function makeBook(holder) {
     current = 0;
     leaves.forEach((leaf, index) => {
       leaf.classList.add("leaf");
-      leaf.hidden = index !== 0;
+      leaf.hidden = !SCROLL_MODE && index !== 0; // scroll mode shows every page, one after another
     });
     holder.replaceChildren(...leaves);
     updateControls();
@@ -114,14 +120,16 @@ function makeBook(holder) {
     goTo(current + (moveX < 0 ? 1 : -1));
   }, { passive: true });
 
-  holder.classList.add("leaves");
+  holder.classList.add(SCROLL_MODE ? "scroll-pages" : "leaves");
   holder.after(controls);
   setLeaves([...holder.children]);
   return { setLeaves };
 }
 
 // Splits cards into pages: makeLeaves(cards, 8, "series-grid") gives one <ul> per 8 cards.
+// In scroll mode everything goes in one long page.
 function makeLeaves(cards, perPage, className) {
+  if (SCROLL_MODE) perPage = Infinity;
   const leaves = [];
   for (let i = 0; i < cards.length; i += perPage) {
     const leaf = document.createElement("ul");

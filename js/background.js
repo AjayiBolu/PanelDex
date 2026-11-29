@@ -95,6 +95,9 @@ function buildPauseButton(wall) {
   return button;
 }
 
-const wall = buildWall();
-document.body.prepend(wall);
-document.addEventListener("DOMContentLoaded", () => document.body.append(buildPauseButton(wall)));
+// Signed-in readers get a plain full-width site, so the wall (and its work) is skipped.
+if (!getCurrentUser()) {
+  const wall = buildWall();
+  document.body.prepend(wall);
+  document.addEventListener("DOMContentLoaded", () => document.body.append(buildPauseButton(wall)));
+}

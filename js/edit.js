@@ -6,6 +6,7 @@ function fillForm(post) {
     form.elements[name].value = post[name];
   }
   form.elements.rating.value = post.rating || "";
+  form.elements.seriesId.value = post.seriesId || "";
 }
 
 if (getCurrentUser()) {
