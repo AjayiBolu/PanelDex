@@ -1,4 +1,4 @@
-// Loads and saves posts through the server's SQL database (see server.py). Needs js/auth.js.
+// Loads and saves posts through the server's MySQL database (see lib/app.js). Needs js/auth.js.
 // Every function returns a promise, so use .then() or await.
 // The server checks the values and who owns each post; these just pass the answers along.
 

@@ -1,0 +1,8 @@
+# Files Vercel must never receive. Vercel installs node_modules itself.
+.env
+data/
+*.db
+node_modules/
+server.py
+schema.sql
+__pycache__/

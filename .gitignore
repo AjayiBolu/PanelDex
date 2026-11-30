@@ -10,3 +10,6 @@ node_modules/
 data/
 *.db
 __pycache__/
+
+# Vercel CLI link info
+.vercel/

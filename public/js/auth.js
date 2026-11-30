@@ -1,5 +1,5 @@
 // Sign-in state for every page. Load this in <head>.
-// Accounts and posts live in the server's SQL database (see server.py and schema.sql).
+// Accounts and posts live in the server's MySQL database (see lib/app.js and db/schema.sql).
 // The server marks the page with <html data-user="name"> when someone is signed in.
 // Pages we may send someone to after they sign in.
 const SAFE_NEXT_PAGES = /^(index|series|series-detail|feed|new|post|edit)\.html(\?.*)?$/;
@@ -14,12 +14,12 @@ function getCurrentUser() {
   return document.documentElement.dataset.user || null;
 }
 
-// Shown when the page didn't come from server.py (for example VS Code's Live Server,
+// Shown when the page didn't come from the Panel Dex server (for example VS Code's Live Server,
 // which can only send files and has no database).
-const SERVER_HELP = "Accounts need the Panel Dex server. Start it with “python3 server.py” " +
-  "(from Windows: “wsl python3 server.py”), then open http://localhost:8000";
+const SERVER_HELP = "Accounts need the Panel Dex server. In the PanelDex folder run “npm start”, " +
+  "then open http://localhost:8000";
 
-// True if the server.py API is answering this page.
+// True if the Panel Dex API is answering this page.
 async function serverIsRunning() {
   if (location.protocol === "file:") return false;
   try {
@@ -40,9 +40,9 @@ async function callServer(method, path, data) {
   try {
     response = await fetch(path, options);
   } catch (error) {
-    throw new Error("Can’t reach the Panel Dex server. Is server.py still running?");
+    throw new Error("Can’t reach the Panel Dex server. Is it still running?");
   }
-  // Anything but JSON means another program served this page, not server.py.
+  // Anything but JSON means another program served this page, not the Panel Dex server.
   if (!(response.headers.get("Content-Type") || "").includes("application/json")) {
     throw new Error(SERVER_HELP);
   }

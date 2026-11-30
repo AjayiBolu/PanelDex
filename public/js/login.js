@@ -36,7 +36,7 @@ if (getCurrentUser()) {
   window.addEventListener("hashchange", showRightForm);
   showRightForm();
 
-  // server.py sends people back here with ?google=off or ?google=failed after Google sign-in.
+  // The server sends people back here with ?google=off or ?google=failed after Google sign-in.
   const googleResult = new URLSearchParams(location.search).get("google");
   if (googleResult) {
     document.getElementById("google-error").textContent = googleResult === "off"
@@ -44,7 +44,7 @@ if (getCurrentUser()) {
       : "Google sign-in didn’t work. Please try again.";
   }
 
-  // Warn straight away if the site isn't running on server.py, instead of after typing.
+  // Warn straight away if the site isn’t running on the Panel Dex server, instead of after typing.
   serverIsRunning().then(running => {
     if (running) return;
     for (const form of [loginForm, registerForm]) {

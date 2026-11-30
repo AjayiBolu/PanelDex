@@ -57,25 +57,35 @@ Use `--private` instead of `--public` if your class doesn't need the repo to be 
 
 After this, your code is at `https://github.com/<your-username>/panel-dex`.
 
-## 4. Run the website
+## 4. Run the website on your computer
 
-```bash
-cd /mnt/c/Users/bolua/Downloads/letterboxd/PanelDex
-python3 server.py
-```
+Panel Dex runs on **Node.js** with a **MySQL** database. Node.js and MySQL Server 8.0 are already installed on this PC.
 
-Open http://localhost:8000 and keep the terminal open. Press Ctrl+C to stop.
+1. **Make the database** (once). Open MySQL Workbench or the "MySQL 8.0 Command Line Client", sign in as `root`, and run:
 
-From VS Code's normal (PowerShell) terminal, this does the same thing:
+   ```sql
+   CREATE DATABASE paneldex;
+   ```
 
-```
-wsl python3 /mnt/c/Users/bolua/Downloads/letterboxd/PanelDex/server.py
-```
+2. **Fill in `.env`** in the PanelDex folder (it is private and never uploaded). Replace `YOUR_MYSQL_PASSWORD` with your MySQL root password:
 
-Don't use VS Code's **Live Server** (port 5500) or `python3 -m http.server`. They only send files,
-so creating an account or saving a post won't work.
-Accounts and posts are saved in `data/panel-dex.db` (SQLite), so they are still there after a restart.
-To start over with no accounts or posts, stop the server and delete the `data` folder.
+   ```
+   DATABASE_URL=mysql://root:YOUR_MYSQL_PASSWORD@127.0.0.1:3306/paneldex
+   ```
+
+   If the password has symbols like `@`, `:` or `/`, write them as `%40`, `%3A`, `%2F`.
+
+3. **Start it** from VS Code's terminal in the PanelDex folder:
+
+   ```
+   npm install
+   npm start
+   ```
+
+   `npm install` is only needed the first time. Then open http://localhost:8000 and keep the terminal open. Press Ctrl+C to stop.
+   The tables are created automatically the first time.
+
+Don't use VS Code's **Live Server** (port 5500). It only sends files, so signing in and saving posts won't work.
 
 ## 5. Start Claude Code in the project
 
@@ -98,7 +108,7 @@ Tips:
 | **Git** | Saves your history and lets you undo mistakes. |
 | **GitHub CLI (`gh`)** | Creates the repo, opens pull requests, and lets Claude check them. |
 | **Plan mode** (Shift+Tab) | Lets you review Claude's plan before any file changes. |
-| **`python3 server.py`** | Runs the site and its SQL database so you can test login and CRUD. |
+| **`npm start`** | Runs the site with its MySQL database so you can test login and CRUD. |
 | **Browser DevTools** (F12) | Shows console errors and lets you inspect cookies and localStorage. |
 
 Skills and plugins: check what is installed in your Claude app before you start. If a front-end or code-review skill is available, it can help with the CSS and the final review. Ask Claude to use it by name. Don't install anything you don't need.
@@ -121,20 +131,27 @@ git push
 
 ## 9. Turn on Google sign-in (optional)
 
-The Google button on the sign-in page needs a Google OAuth client. Each person does this once.
-
 1. Go to https://console.cloud.google.com and create a project (any name).
-2. Open **APIs & Services → OAuth consent screen**. Choose **External**, fill in the app name and your email, and under **Test users** add the Google account you'll sign in with. While the app is in "Testing", only test users can sign in.
+2. Open **APIs & Services → OAuth consent screen**. Choose **External**, fill in the app name and your email, and under **Test users** add the Google accounts that will sign in. While the app is in "Testing", only test users can sign in.
 3. Open **APIs & Services → Credentials → Create credentials → OAuth client ID**. Choose **Web application**.
-4. Under **Authorized redirect URIs**, add exactly:
-   `http://localhost:8000/auth/google/callback`
-5. Copy the **Client ID** and **Client secret**. Create the file `data/google-oauth.json` in the PanelDex folder:
+4. Under **Authorized redirect URIs**, add one line per address the site runs at:
+   - `http://localhost:8000/auth/google/callback` (your computer)
+   - `https://YOUR-PROJECT.vercel.app/auth/google/callback` (online, once you know the address)
+5. Put the **Client ID** and **Client secret** in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and in Vercel's Environment Variables for the online site. Restart `npm start`.
 
-```json
-{
-  "client_id": "PASTE_CLIENT_ID_HERE.apps.googleusercontent.com",
-  "client_secret": "PASTE_CLIENT_SECRET_HERE"
-}
-```
+Never share the secret or commit `.env`.
 
-6. Restart `server.py`. The Google button now works. Never share this file or commit it. The `data/` folder is git-ignored.
+## 10. Put the site online (Vercel + MySQL)
+
+Vercel runs the site for free; it needs a MySQL database that is online too (not the one on your PC).
+
+1. **Make an online MySQL database.** Options:
+   - **TiDB Cloud Starter** (free, MySQL-compatible): https://tidbcloud.com → create a Starter cluster → **Connect** → copy the connection details. Create a database named `paneldex` in its SQL editor (`CREATE DATABASE paneldex;`).
+   - A paid MySQL host (Aiven, Railway, ...) also works. Aiven's free MySQL plan ends on 21 December 2026.
+   Build the address as `mysql://USER:PASSWORD@HOST:PORT/paneldex` (TiDB's port is `4000`).
+2. **Create the Vercel project:** https://vercel.com/new → import the `AjayiBolu/PanelDex` GitHub repo. Leave the framework as **Other** and the build settings empty (`vercel.json` sets them).
+3. **Add Environment Variables** in that project (Settings → Environment Variables): `DATABASE_URL`, and for Google sign-in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. **Deploy.** Every push to `main` on GitHub then updates the site automatically.
+5. Add `https://YOUR-PROJECT.vercel.app/auth/google/callback` to Google's redirect URIs (section 9).
+
+Test it the same way as in section 7, on the `.vercel.app` address.

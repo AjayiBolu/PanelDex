@@ -20,15 +20,18 @@ If a change would break any of these, stop and tell me before doing it.
 
 ## Tech stack (defaults — ask before changing)
 - Plain **HTML, CSS, and vanilla JavaScript**. No frameworks, no npm, no build step.
-- **Accounts, sign-in and posts use SQL:** `server.py` (Python standard library only) with a SQLite database at `data/panel-dex.db`. Tables are in `schema.sql`.
-  - Passwords are stored only as salted PBKDF2 hashes. Sessions are random tokens in an HttpOnly cookie; the database stores only their SHA-256 hash.
+- **Server: Node.js** (`lib/app.js`), **database: MySQL** via the `mysql2` package (`lib/db.js`). It is hosted on **Vercel**: `api/index.js` is the one Vercel Function, and `vercel.json` rewrites `/`, `*.html`, `/api/*` and `/auth/*` to it. On your computer `server.js` runs the same `lib/app.js` (`npm start`).
+  - **Folders:** `public/` (CSS and JS) is served as-is. `pages/` (HTML) is only ever sent through `lib/app.js`, so the login gate and `data-user` always apply. Never put HTML in `public/`: Vercel serves real files before rewrites, which would skip the gate.
+  - **Settings come from environment variables** (`.env` locally, Vercel → Settings → Environment Variables online): `DATABASE_URL` (`mysql://user:pass@host:port/db`), optional `DATABASE_SSL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, optional `GOOGLE_REDIRECT_URI`. See `.env.example`. Never commit `.env`; `.vercelignore` keeps `.env` and `data/` off Vercel.
+  - **Tables** are in `db/schema.sql` (MySQL 8 dialect; also fine on MySQL-compatible TiDB Cloud). `ensureTables()` creates missing ones on start. Times are UTC `DATETIME`; the API sends ISO strings like `2026-11-29T15:04:05Z`. Tables use `utf8mb4_general_ci`, so usernames and title matches ignore upper/lower case.
+  - Passwords are stored only as salted PBKDF2 hashes (`pbkdf2_sha256$600000$salt$hex`, the same format the old Python server used). Sessions are random tokens in an HttpOnly cookie (Secure on https); the database stores only their SHA-256 hash.
   - "Keep me signed in" sets a 30-day cookie. Without it the session ends when the browser closes (or after 12 hours).
-  - **Google sign-in** (`/auth/google`, `/auth/google/callback`): standard-library OAuth 2.0. Client ID and secret come from `data/google-oauth.json`. Google accounts get a username from the first name, and `password_hash` holds `google-sign-in`, which never matches a password. Users table columns: `email`, `google_sub` (unique). `upgrade_tables()` adds them, and `posts.series_id`, to older databases.
+  - **Google sign-in** (`/auth/google`, `/auth/google/callback`): OAuth 2.0 with no extra libraries. The return address is this site's own address + `/auth/google/callback`, so Google Cloud needs one entry per address (localhost and the Vercel domain). Google accounts get a username from the first name, and `password_hash` holds `google-sign-in`, which never matches a password.
   - The server blocks protected pages for signed-out visitors and adds `data-user="name"` to `<html>`. `js/auth.js` reads it with `getCurrentUser()`.
-  - Always use `?` placeholders in SQL, never build queries by joining strings.
-  - The server sends only site files (.html, .css, .js, images). Never serve `data/`, `.py` or `.md` files. `data/` is git-ignored.
+  - Always use `?` placeholders in SQL, never build queries by joining user text into strings.
+  - Run locally with `npm install` once, then `npm start`, and open http://localhost:8000. Opening the HTML files directly or VS Code Live Server (port 5500) can't sign in; the login page then shows `SERVER_HELP` from `public/js/auth.js`.
+  - `server.py` and the root `schema.sql` are the old Python/SQLite version. They no longer work and are waiting to be deleted.
 - **Posts** are in the `posts` table. `js/store.js` calls the API (`GET/POST /api/posts`, `GET/PUT/DELETE /api/posts/<id>`); its functions return promises. The server validates every post and only lets the owner update or delete it.
-- Run the site with `python3 server.py` (from Windows: `wsl python3 server.py`; Windows has no Python installed). Opening the HTML files directly, VS Code Live Server (port 5500), or `python3 -m http.server` can't sign in; the login page then shows `SERVER_HELP` from `js/auth.js`.
 - Do not add a third-party library or a different database unless I explicitly approve it.
 
 ## Manga and manhwa data: AniList API
@@ -51,39 +54,35 @@ If a change would break any of these, stop and tell me before doing it.
 
 ## Pages and files
 ```
-panel-dex/
-├── index.html      Public landing page; links to login or feed
-├── login.html      Login + register form (public)
-├── feed.html       List of all posts (PROTECTED)
-├── series.html     Browse/search manga and manhwa from AniList (public catalogue); cards open series-detail.html
-├── series-detail.html  One series: AniList details + every reader's review, most liked first (PROTECTED) — ?id=<AniList id>&title= (or ?mal= from the starter list)
-├── new.html        Create a post (PROTECTED)
-├── post.html       Read one post, with Edit and Delete buttons (PROTECTED) — uses ?id=
-├── edit.html       Update one post (PROTECTED) — uses ?id=
-├── css/style.css   All styling
-├── js/auth.js      Sign-in state, calls to the account API, and the page guard
-├── js/login.js     Sign-in and register forms
-├── js/store.js     CRUD calls to the posts API (returns promises)
-├── js/anilist.js   All AniList API calls
-├── js/jikan.js     Old Jikan calls, no longer used (delete once approved)
-├── js/starter-series.js  Backup list for when AniList is down
-├── js/series.js    Series browse page logic, with Load more
-├── js/series-detail.js  Series page: details, reader stats, reviews sorted by likes or date
-├── js/home.js      Home: comic book when signed out; trending shelves, new logs and top reviews when signed in
-├── js/post-card.js Displays one post (feed and post pages)
-├── js/post-form.js Form code shared by create and edit
-├── js/book.js      Page turning
-├── js/background.js  Scrolling manhwa covers
-├── js/feed.js      Renders the feed
-├── js/new.js       Create form logic
-├── js/post.js      Renders one post; delete logic
-├── js/edit.js      Update form logic
-├── server.py       Web server + JSON API for accounts and posts (list at the top of the file)
-├── schema.sql      SQL tables: users, sessions, posts, likes
-├── data/           The SQLite database and data/google-oauth.json (git-ignored, never served)
-└── CLAUDE.md       This file
+PanelDex/
+├── pages/                 HTML, sent only through lib/app.js
+│   ├── index.html         Home: comic book when signed out, scrolling home when signed in
+│   ├── login.html         Login + register form (public)
+│   ├── series.html        Browse/search manga and manhwa from AniList (public); cards open series-detail.html
+│   ├── series-detail.html One series + every reader's review, most liked first (PROTECTED) — ?id=<AniList id>&title= (or ?mal=)
+│   ├── feed.html          List of all posts (PROTECTED)
+│   ├── new.html           Create a post (PROTECTED)
+│   ├── post.html          Read one post, with Edit and Delete buttons (PROTECTED) — ?id=
+│   └── edit.html          Update one post (PROTECTED) — ?id=
+├── public/                Served as-is
+│   ├── css/style.css      All styling
+│   └── js/                auth, login, store (posts API), anilist, starter-series, series, series-detail,
+│                          home, post-card, post-form, book (page turning), background (cover wall),
+│                          feed, new, post, edit; jikan.js is old and unused (delete once approved)
+├── lib/app.js             The server: pages, login gate, JSON API, Google sign-in
+├── lib/db.js              MySQL connection (mysql2) and table setup
+├── db/schema.sql          MySQL tables: users, sessions, posts, likes
+├── api/index.js           Vercel Function: hands every request to lib/app.js
+├── server.js              Runs the site on your computer (npm start)
+├── vercel.json            Vercel settings: public/ as output, rewrites to api/index.js
+├── package.json           npm scripts and the mysql2 dependency
+├── .env.example           Settings to copy into .env (local) or Vercel
+├── .vercelignore          Keeps .env, data/ and old files off Vercel
+├── server.py, schema.sql  Old Python/SQLite version — no longer works, to delete
+├── data/                  Old SQLite database and Google settings (git-ignored, never uploaded)
+└── CLAUDE.md              This file
 ```
-Every page loads `js/auth.js` in `<head>`. Every protected page also calls `requireLogin()` right after it, before rendering anything. Use the classes `only-in` and `only-out` for links that depend on login.
+Pages live in `pages/` and load scripts as `js/...` (served from `public/js/`). Every page loads `js/auth.js` in `<head>`. Every protected page also calls `requireLogin()` right after it, before rendering anything. Use the classes `only-in` and `only-out` for links that depend on login.
 
 ## Data model
 A **post** is one manga or manhwa entry plus the user's review:
@@ -108,7 +107,7 @@ Only the owner can edit or delete a post. Other users can still read it and like
 - **One feature at a time.** Finish and test a feature before starting the next.
 - **Small diffs.** Don't rewrite files that a task doesn't need to touch. Don't reformat unrelated code.
 - **Explain as you go.** After each change, give a 2–4 line summary and tell me how to test it manually.
-- **Test in a browser.** Run `python3 server.py` from the project folder and check the feature at `http://localhost:8000`. Test logged-out and logged-in behavior.
+- **Test in a browser.** Run `npm start` from the project folder and check the feature at `http://localhost:8000`. Test logged-out and logged-in behavior.
 - **Ask before** adding dependencies, changing the data model, renaming pages, or deleting files.
 - **Plain, readable code.** Use clear function names, comments only where the logic is not obvious, and semantic HTML (`<header>`, `<main>`, `<nav>`, `<form>` with `<label>`s).
 - **Use the design system in `css/style.css`.** Reuse existing classes before adding new ones. Keep it consistent: one color palette, one font stack, responsive layout.
