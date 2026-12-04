@@ -13,3 +13,7 @@ __pycache__/
 
 # Vercel CLI link info
 .vercel/
+
+# Private settings (made by the Vercel CLI and by you). .env.example is the shareable template.
+.env*
+!.env.example
