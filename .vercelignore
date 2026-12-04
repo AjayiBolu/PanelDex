@@ -1,9 +1,10 @@
 # Files Vercel must never receive. Vercel installs node_modules itself.
+# A leading / means "only at the top of the project" (db/schema.sql must still be uploaded).
 .env
 .env.local
 data/
 *.db
 node_modules/
-server.py
-schema.sql
+/server.py
+/schema.sql
 __pycache__/
