@@ -17,3 +17,6 @@ __pycache__/
 # Private settings files (.env, .env.local). .env.example is the shareable template.
 .env*
 !.env.example
+
+# Notes for the AI coding assistant. Kept on this computer only.
+CLAUDE.md
