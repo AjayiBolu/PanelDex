@@ -1,6 +1,6 @@
 // Loads and saves posts through the server's MySQL database (see lib/app.js). Needs js/auth.js.
-// Every function returns a promise, so use .then() or await.
-// The server checks the values and who owns each post; these just pass the answers along.
+// Every function returns a promise, because each one waits for the server.
+// The server checks the values and who owns each post; these functions pass its answers along.
 
 // Posts, newest first. options can narrow it down (all optional):
 //   { series: anilistId, title: "Berserk" }  only posts about one series
@@ -49,7 +49,8 @@ function deletePost(id) {
   return callServer("DELETE", `/api/posts/${encodeURIComponent(id)}`, {});
 }
 
-// Older versions saved posts in this browser. Copies your own into the database once.
+// Older versions saved posts in the browser (localStorage). This copies the signed-in user's
+// saved posts into the database once, so nothing written before the move is lost.
 async function importBrowserPosts() {
   const saved = JSON.parse(localStorage.getItem("panelDexPosts") || "[]");
   const mine = saved.filter(isOwner).reverse(); // oldest first, so the newest ends up on top

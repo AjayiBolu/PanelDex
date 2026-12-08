@@ -1,6 +1,6 @@
 -- Panel Dex database (MySQL 8, or a MySQL-compatible service such as TiDB Cloud).
 -- lib/db.js runs this file once each time the server starts. IF NOT EXISTS keeps existing data.
--- Statements are split on the ";" at the end of a line, so don't put semicolons inside comments.
+-- lib/db.js splits statements on the ";" at the end of a line, which is why no comment here contains one.
 -- All times are stored in UTC.
 
 -- One row per account. Passwords are never stored, only a salted PBKDF2 hash.

@@ -1,5 +1,6 @@
-// Runs Panel Dex on your computer: npm start, then open http://localhost:8000
-// Pages and the API go through lib/app.js (the same code Vercel runs).
+// Local web server for Panel Dex, started by `npm start` (http://localhost:8000 by default).
+// Pages and the API go through lib/app.js, the same code Vercel runs, so local testing
+// behaves like the live site.
 // Everything in public/ (CSS, JavaScript) is sent as-is.
 const http = require("node:http");
 const fs = require("node:fs");

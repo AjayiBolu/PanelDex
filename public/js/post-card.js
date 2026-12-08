@@ -14,7 +14,7 @@ function seriesLinkFor(post) {
   return "series-detail.html?" + new URLSearchParams({ ...key, title: post.title });
 }
 
-// The ♥ button. You can like other people's reviews, once each; your own just shows the count.
+// The ♥ button. Readers can like other people's reviews once each; on their own review it only shows the count.
 function makeLikeButton(post) {
   const button = document.createElement("button");
   button.type = "button";

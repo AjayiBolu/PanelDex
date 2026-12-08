@@ -2,7 +2,7 @@
 const form = document.getElementById("post-form");
 const errorText = form.querySelector(".form-error");
 
-// A series you only plan to read doesn't need a rating or review yet.
+// A series marked "Plan to read" doesn't need a rating or review yet.
 function updateRequiredFields() {
   const required = form.elements.status.value !== "Plan to read";
   form.elements.rating.required = required;

@@ -1,4 +1,4 @@
-// Page turning. Load in <head> after js/auth.js so the pagereveal listener is ready in time.
+// Page turning. It loads in <head> after js/auth.js, so the pagereveal listener is ready in time.
 // The comic book is the signed-out experience. Signed-in readers get a normal full-width site
 // that scrolls: no page turns between or inside pages.
 const CHAPTERS = ["index.html", "login.html", "series.html", "series-detail.html", "feed.html", "post.html", "new.html", "edit.html"];

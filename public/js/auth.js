@@ -1,4 +1,5 @@
-// Sign-in state for every page. Load this in <head>.
+// Sign-in state for every page. It loads in <head>, so links that depend on sign-in are
+// shown or hidden before the page first appears.
 // Accounts and posts live in the server's MySQL database (see lib/app.js and db/schema.sql).
 // The server marks the page with <html data-user="name"> when someone is signed in.
 // Pages we may send someone to after they sign in.
@@ -60,7 +61,7 @@ function sendToServer(path, data) {
   return callServer("POST", path, data);
 }
 
-// remember = true keeps you signed in for 30 days, even after closing the browser.
+// remember = true keeps the session for 30 days, even after the browser is closed.
 function register(username, password, remember) {
   return sendToServer("/api/register", { username, password, remember });
 }
@@ -81,8 +82,8 @@ function getNextPage() {
   return SAFE_NEXT_PAGES.test(next) ? next : "index.html"; // the signed-in home page
 }
 
-// Call in <head> of every protected page. The server already blocks signed-out visitors;
-// this is a backup that hides the page and redirects.
+// Runs in <head> of every protected page. The server already blocks signed-out visitors;
+// this is a second check that hides the page and redirects.
 function requireLogin() {
   if (!getCurrentUser()) {
     document.documentElement.hidden = true;

@@ -114,7 +114,7 @@ function fetchOneSeries({ id, malId }) {
   });
 }
 
-// Where a series card should take you: our own series page, with the title as a backup.
+// Where a series card links to: Panel Dex's own series page, with the title as a backup.
 function seriesPageUrl(series) {
   const key = series.id ? { id: series.id } : { mal: series.malId };
   return "series-detail.html?" + new URLSearchParams({ ...key, title: series.title });
